@@ -36,6 +36,22 @@ def test_track_is_valid() -> None:
     check(dw.track_is_valid(8, [0.5] * 8, 8, 0.45, 0.65), "медиана 0.5 >= 0.45 — валидный")
     check(dw.track_is_valid(8, [0.1] * 7 + [0.7], 8, 0.45, 0.65), "сильный пик 0.7 — валидный")
     check(not dw.track_is_valid(8, [0.1] * 7 + [0.6], 8, 0.45, 0.65), "пик 0.6 < 0.65 и медиана низкая — слабый")
+    # размер bbox: средние и крупные объекты требуют более высокой медианы
+    check(not dw.track_is_valid(20, [0.55] * 19 + [0.75], 12, 0.50, 0.75, side_frac=0.08,
+                                large_frac=0.10, large_conf=0.75, mid_frac=0.07, mid_conf=0.60),
+          "средний bbox (0.08H) с медианой 0.55 < 0.60 — отбрасывается, пик 0.75 не спасает")
+    check(dw.track_is_valid(20, [0.62] * 20, 12, 0.50, 0.75, side_frac=0.08,
+                            large_frac=0.10, large_conf=0.75, mid_frac=0.07, mid_conf=0.60),
+          "средний bbox с медианой 0.62 — валидный")
+    check(not dw.track_is_valid(40, [0.60] * 39 + [1.0], 12, 0.50, 0.75, side_frac=0.20,
+                                large_frac=0.10, large_conf=0.75, mid_frac=0.07, mid_conf=0.60),
+          "крупный bbox (0.20H) с медианой 0.60 < 0.75 — отбрасывается даже с пиком 1.0")
+    check(dw.track_is_valid(40, [0.78] * 40, 12, 0.50, 0.75, side_frac=0.20,
+                            large_frac=0.10, large_conf=0.75, mid_frac=0.07, mid_conf=0.60),
+          "крупный bbox с медианой 0.78 — валидный")
+    check(dw.track_is_valid(20, [0.52] * 20, 12, 0.50, 0.75, side_frac=0.05,
+                            large_frac=0.10, large_conf=0.75, mid_frac=0.07, mid_conf=0.60),
+          "мелкий bbox (0.05H) проходит по обычному порогу 0.50")
 
 
 def test_filter_tracks() -> None:
@@ -58,6 +74,21 @@ def test_filter_tracks() -> None:
     # выключенный фильтр ничего не меняет
     kept0, d0, t0 = dw.filter_tracks(rows, 0, 0.45, 0.65)
     check(len(kept0) == len(rows) and d0 == 0 and t0 == 0, "min_frames=0 должен отключать фильтр")
+    # размер bbox (доля высоты кадра): крупный слабый трек при рамке 720 px отбрасывается
+    big = []
+    for f in range(20):
+        r = row(f, 7, 0.55)
+        r.update({"x1": 100.0, "y1": 100.0, "x2": 220.0, "y2": 230.0})  # сторона 130 px = 0.18 H
+        big.append(r)
+    kept_b, dr_b, dt_b = dw.filter_tracks(big, 12, 0.50, 0.75, frame_h=720.0)
+    check(not kept_b and dt_b == 1, "крупный bbox 0.18H с медианой 0.55 должен отбрасываться")
+    small = []
+    for f in range(20):
+        r = row(f, 8, 0.55)
+        r.update({"x1": 100.0, "y1": 100.0, "x2": 135.0, "y2": 130.0})  # сторона 35 px = 0.05 H
+        small.append(r)
+    kept_s, dr_s, dt_s = dw.filter_tracks(small, 12, 0.50, 0.75, frame_h=720.0)
+    check(len(kept_s) == 20 and dt_s == 0, "мелкий bbox 0.05H с медианой 0.55 остаётся")
 
 
 def test_track_quality_online() -> None:
@@ -77,6 +108,13 @@ def test_track_quality_online() -> None:
         check(not q.confirmed(3), "пик ещё не наступил")
     q.update(3, 0.9)
     check(q.confirmed(3), "сильный пик на 4-м кадре подтверждает трек")
+    # онлайн-учёт размера bbox: крупный слабоватый трек не подтверждается
+    for i in range(10):
+        q.update(4, 0.55, side_frac=0.20)
+        check(not q.confirmed(4), "крупный bbox (0.20H) с медианой 0.55 не должен подтверждаться")
+    for i in range(10):
+        q.update(6, 0.55, side_frac=0.05)
+        check(not q.confirmed(6) if i < 3 else q.confirmed(6), "мелкий bbox (0.05H) с медианой 0.55 подтверждается")
     # id=-1 и выключенный фильтр — всегда подтверждены
     check(q.confirmed(-1), "id=-1 не фильтруется quality-фильтром")
     q0 = dw.TrackQuality(0, 0.45, 0.65)

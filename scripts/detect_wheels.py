@@ -6,7 +6,8 @@
      configs/botsort_wheels.yaml) и отбрасывает боксы, не привязанные ни к одному треку
      (это ложные срабатывания на палубе/интерьере);
   3) отбрасывает короткие/слабые треки (фильтр по длине и уверенности: палуба без вертолёта,
-     кабина, блики не доживают до min-track-frames кадров или не проходят порог conf);
+     кабина, блики не доживают до min-track-frames кадров или не проходят порог conf;
+     крупные bbox — элементы кабины, ящики — требуют более высокой медианной уверенности);
   4) сглаживает центр каждого колеса (фильтр One-Euro);
   5) для файлов дополнительно интерполирует короткие пропуски (окклюзия, размытие);
   6) сохраняет размеченное видео, CSV с координатами центров и meta.json.
@@ -125,11 +126,19 @@ def interpolate_rows(rows: list[dict], max_gap: int) -> list[dict]:
     return added
 
 
-def track_is_valid(hits: int, confs: list[float], min_frames: int, min_conf: float, strong_conf: float) -> bool:
+def track_is_valid(hits: int, confs: list[float], min_frames: int, min_conf: float, strong_conf: float,
+                   side_frac: float = 0.0, large_frac: float = 0.10, large_conf: float = 0.75,
+                   mid_frac: float = 0.07, mid_conf: float = 0.60) -> bool:
     """Годится ли трек как колесо: достаточно длинный и достаточно уверенный.
 
     Короткие/слабые треки — это, как правило, ложные срабатывания (палуба, интерьер кабины),
     а настоящие колёса либо держатся долго, либо имеют уверенные пики (max conf).
+
+    side_frac — медианный размер bbox трека (max(w, h) / высота кадра). Крупные объекты
+    (элементы кабины, ящики на палубе) требуют более высокой медианной уверенности:
+      side_frac > large_frac -> med >= large_conf (сильный пик не спасает);
+      side_frac > mid_frac   -> med >= mid_conf.
+    При side_frac = 0 (размер неизвестен) работают только пороги min_conf / strong_conf.
     """
     if min_frames <= 0:
         return True
@@ -137,29 +146,48 @@ def track_is_valid(hits: int, confs: list[float], min_frames: int, min_conf: flo
         return False
     s = sorted(confs)
     med = s[len(s) // 2]
+    if side_frac > 0:
+        if side_frac > large_frac:
+            return med >= large_conf
+        if side_frac > mid_frac:
+            return med >= mid_conf
     return med >= min_conf or s[-1] >= strong_conf
 
 
 class TrackQuality:
     """Онлайн-фильтр качества треков (для потока): трек считается подтверждённым,
-    когда набрал min_frames детекций и проходит порог по медиане/максимуму conf."""
+    когда набрал min_frames детекций и проходит порог по медиане/максимуму conf
+    и по размеру bbox."""
 
-    def __init__(self, min_frames: int, min_conf: float, strong_conf: float):
+    def __init__(self, min_frames: int, min_conf: float, strong_conf: float,
+                 large_frac: float = 0.10, large_conf: float = 0.75,
+                 mid_frac: float = 0.07, mid_conf: float = 0.60):
         self.min_frames = int(min_frames)
         self.min_conf = float(min_conf)
         self.strong_conf = float(strong_conf)
+        self.large_frac = float(large_frac)
+        self.large_conf = float(large_conf)
+        self.mid_frac = float(mid_frac)
+        self.mid_conf = float(mid_conf)
         self.confs: dict[int, list[float]] = defaultdict(list)
+        self.sides: dict[int, list[float]] = defaultdict(list)
         self._confirmed: dict[int, bool] = {}
 
-    def update(self, tid: int, conf: float) -> None:
+    def update(self, tid: int, conf: float, side_frac: float = 0.0) -> None:
         if self.min_frames <= 0 or tid < 0:
             return
         cs = self.confs[tid]
         cs.append(float(conf))
+        if side_frac > 0:
+            self.sides[tid].append(float(side_frac))
         if len(cs) < self.min_frames:
             self._confirmed[tid] = False
         elif not self._confirmed.get(tid):
-            self._confirmed[tid] = track_is_valid(len(cs), cs, self.min_frames, self.min_conf, self.strong_conf)
+            ss = sorted(self.sides[tid]) if self.sides[tid] else []
+            sf = ss[len(ss) // 2] if ss else 0.0
+            self._confirmed[tid] = track_is_valid(len(cs), cs, self.min_frames, self.min_conf, self.strong_conf,
+                                                  sf, self.large_frac, self.large_conf,
+                                                  self.mid_frac, self.mid_conf)
 
     def confirmed(self, tid: int) -> bool:
         if self.min_frames <= 0 or tid < 0:
@@ -167,18 +195,27 @@ class TrackQuality:
         return self._confirmed.get(tid, False)
 
 
-def filter_tracks(rows: list[dict], min_frames: int, min_conf: float, strong_conf: float):
+def filter_tracks(rows: list[dict], min_frames: int, min_conf: float, strong_conf: float,
+                  frame_h: float = 0.0, large_frac: float = 0.10, large_conf: float = 0.75,
+                  mid_frac: float = 0.07, mid_conf: float = 0.60):
     """Офлайн-фильтр: убирает строки треков, не прошедших track_is_valid.
     Возвращает (оставленные_строки, сколько_строк_отброшено, сколько_треков_отброшено)."""
     if min_frames <= 0:
         return rows, 0, 0
     confs: dict[int, list[float]] = defaultdict(list)
+    sides: dict[int, list[float]] = defaultdict(list)
     for r in rows:
         tid = int(r["wheel_id"])
         if tid >= 0 and r["origin"] == "detected" and r["conf"] != "":
             confs[tid].append(float(r["conf"]))
-    keep = {tid for tid, cs in confs.items()
-            if track_is_valid(len(cs), cs, min_frames, min_conf, strong_conf)}
+            sides[tid].append(max(float(r["x2"]) - float(r["x1"]), float(r["y2"]) - float(r["y1"])))
+    keep = set()
+    for tid, cs in confs.items():
+        ss = sorted(sides[tid])
+        side_frac = (ss[len(ss) // 2] / frame_h) if (frame_h and ss) else 0.0
+        if track_is_valid(len(cs), cs, min_frames, min_conf, strong_conf,
+                          side_frac, large_frac, large_conf, mid_frac, mid_conf):
+            keep.add(tid)
     kept = [r for r in rows if int(r["wheel_id"]) < 0 or int(r["wheel_id"]) in keep]
     return kept, len(rows) - len(kept), len(confs) - len(keep)
 
@@ -224,13 +261,22 @@ def parse_args():
     ap.add_argument("--keep-untracked", action="store_true",
                     help="оставлять детекции, не привязанные трекером (id=-1). По умолчанию они отбрасываются: "
                          "это обычно ложные срабатывания на палубе/интерьере")
-    ap.add_argument("--min-track-frames", type=int, default=8,
+    ap.add_argument("--min-track-frames", type=int, default=12,
                     help="мин. число кадров с детекцией, чтобы трек считался колесом (0 = без фильтра)")
-    ap.add_argument("--min-track-conf", type=float, default=0.35,
+    ap.add_argument("--min-track-conf", type=float, default=0.50,
                     help="мин. медианная уверенность трека (иначе трек отбрасывается; "
-                         "на мелких колёсах модель уверена слабо, поэтому порог умеренный)")
-    ap.add_argument("--strong-conf", type=float, default=0.65,
-                    help="если у трека был хоть один кадр с conf >= этого порога, трек остаётся даже при низкой медиане")
+                         "на мелких колёсах модель уверена слабее, поэтому порог умеренный)")
+    ap.add_argument("--strong-conf", type=float, default=0.75,
+                    help="если у трека был хоть один кадр с conf >= этого порога, трек остаётся даже при низкой медиане "
+                         "(для мелких/средних bbox; крупные проверяются отдельно)")
+    ap.add_argument("--large-box-frac", type=float, default=0.10,
+                    help="bbox с медианной стороной > этой доли высоты кадра считается крупным (ящик, элемент кабины)")
+    ap.add_argument("--large-box-conf", type=float, default=0.75,
+                    help="мин. медианная уверенность для крупного bbox (сильный пик не спасает)")
+    ap.add_argument("--mid-box-frac", type=float, default=0.07,
+                    help="bbox с медианной стороной > этой доли высоты кадра считается средним")
+    ap.add_argument("--mid-box-conf", type=float, default=0.60,
+                    help="мин. медианная уверенность для среднего bbox")
     ap.add_argument("--no-smooth", action="store_true", help="не сглаживать центр")
     ap.add_argument("--min-cutoff", type=float, default=1.0, help="One-Euro: сила сглаживания (меньше = глаже)")
     ap.add_argument("--beta", type=float, default=0.05, help="One-Euro: реакция на быстрые движения (больше = отзывчивее)")
@@ -322,7 +368,8 @@ def main() -> int:
     last_seen: dict[int, int] = {}
     rows: list[dict] = []            # только для офлайн-режима
     min_frames = args.min_track_frames if use_track else 0
-    quality = TrackQuality(min_frames, args.min_track_conf, args.strong_conf)
+    quality = TrackQuality(min_frames, args.min_track_conf, args.strong_conf,
+                           args.large_box_frac, args.large_box_conf, args.mid_box_frac, args.mid_box_conf)
     pending: deque = deque()         # буфер кадров потока, пока трек не подтверждён
     stream_stop = False
     untracked_dropped = 0
@@ -390,7 +437,8 @@ def main() -> int:
                         untracked_dropped += 1
                         continue
                     if use_track and tid >= 0:
-                        quality.update(tid, c)
+                        side_frac = (max(x2 - x1, y2 - y1) / height) if height > 0 else 0.0
+                        quality.update(tid, c, side_frac)
                     raw_x, raw_y = (x1 + x2) / 2.0, (y1 + y2) / 2.0
                     x, y = raw_x, raw_y
                     if smooth and tid >= 0:
@@ -446,7 +494,8 @@ def main() -> int:
     if not is_stream:
         base_rows = rows
         base_rows, dropped_rows, dropped_tracks = filter_tracks(
-            base_rows, min_frames, args.min_track_conf, args.strong_conf)
+            base_rows, min_frames, args.min_track_conf, args.strong_conf, height,
+            args.large_box_frac, args.large_box_conf, args.mid_box_frac, args.mid_box_conf)
         total_dets = len(base_rows)
         detected_frames = len({int(r["frame"]) for r in base_rows})
         tracks_seen = {int(r["wheel_id"]) for r in base_rows if int(r["wheel_id"]) >= 0}
@@ -492,7 +541,9 @@ def main() -> int:
         "tracking": use_track, "tracker": args.tracker if use_track else None,
         "keep_untracked": args.keep_untracked,
         "track_filter": {"min_frames": min_frames, "min_conf": args.min_track_conf,
-                         "strong_conf": args.strong_conf} if use_track else None,
+                         "strong_conf": args.strong_conf,
+                         "large_box": {"frac": args.large_box_frac, "med_conf": args.large_box_conf},
+                         "mid_box": {"frac": args.mid_box_frac, "med_conf": args.mid_box_conf}} if use_track else None,
         "dropped_untracked_boxes": untracked_dropped if use_track else 0,
         "dropped_track_rows": dropped_rows if not is_stream else None,
         "dropped_tracks": dropped_tracks if not is_stream else None,
