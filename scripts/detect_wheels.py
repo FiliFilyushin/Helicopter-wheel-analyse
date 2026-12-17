@@ -220,6 +220,9 @@ def main() -> int:
     if save_video and width > 0 and height > 0:
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         writer = cv2.VideoWriter(str(video_path), fourcc, fps, (width, height))
+        if not writer.isOpened():
+            print(f"[!] не удалось открыть VideoWriter: {video_path} — видео не будет сохранено")
+            writer = None
 
     csv_file = None
     csv_writer = None
@@ -321,7 +324,7 @@ def main() -> int:
                 print(f"  кадр {frame_idx}: найдено колёс {len(drows)}, среднее время инференса {infer_time / processed * 1000:.1f} мс")
     finally:
         cap.release()
-        if writer is not None:
+        if is_stream and writer is not None:
             writer.release()
         if csv_file is not None:
             csv_file.close()
@@ -364,6 +367,7 @@ def main() -> int:
                         break
                 fi += 1
             cap2.release()
+            writer.release()
             print(f"Видео: {video_path}")
 
     meta = {
