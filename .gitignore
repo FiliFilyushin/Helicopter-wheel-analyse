@@ -8,8 +8,8 @@ __pycache__/
 data/raw_videos/*
 !data/raw_videos/.gitkeep
 data/frames/
-data/labels/
 data/dataset/
+data/rejected/
 data/inference/
 outputs/
 runs/

@@ -21,9 +21,12 @@
     X                   очистить кадр
     Z                   отменить последнее действие
     S                   сохранить текущий кадр (если боксов нет — кадр игнорируется)
-    D / →               следующий кадр (автосохранение, если есть боксы)
-    A / ←               предыдущий кадр (автосохранение, если есть боксы)
-    Пробел              к следующему НЕразмеченному кадру (пропущенные в этой сессии не возвращает)
+    D / →               следующий кадр (на последнем кадре ролика — переход к следующему ролику)
+    A / ←               предыдущий кадр (на первом кадре ролика — переход к предыдущему ролику)
+    Пробел              к следующему НЕразмеченному кадру (в этом или следующих роликах;
+                        пропущенные в этой сессии не возвращает)
+    V / Tab             следующий ролик
+    B                   предыдущий ролик
     Q / Esc             выход (автосохранение, если есть боксы)
 """
 from __future__ import annotations
@@ -226,11 +229,13 @@ def main() -> int:
             status = "saved"
         else:
             status = "не размечен (пропуск)"
-        line1 = f"{vname} | frame {cur['idx'] + 1}/{n_frames} ({cur['name']}) | boxes: {len(state['boxes'])} | {status}"
-        line2 = "draw=drag | move=drag inside | resize=corner | Del | C=copy prev | X=clear | Z=undo | S=save | A/D or arrows | Space=next unannotated | Q=quit"
+        line1 = (f"[ролик {cur.get('vid_pos', '?')}] {vname} | кадр {cur['idx'] + 1}/{n_frames} "
+                 f"| boxes: {len(state['boxes'])} | {status}")
+        line2 = ("draw=drag | move=inside | resize=corner | Del | C=copy prev | X=clear | Z=undo | S=save | "
+                 "A/D=prev/next frame | Space=next unannotated | V/B=next/prev video | Q=quit")
         cv2.rectangle(canvas, (0, 0), (canvas.shape[1], 42), (0, 0, 0), -1)
         cv2.putText(canvas, line1, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.52, COL_TXT, 1, cv2.LINE_AA)
-        cv2.putText(canvas, line2, (8, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (200, 200, 200), 1, cv2.LINE_AA)
+        cv2.putText(canvas, line2, (8, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (200, 200, 200), 1, cv2.LINE_AA)
         return canvas
 
     # cv2.waitKeyEx: полные коды стрелок (на Windows)
@@ -240,6 +245,8 @@ def main() -> int:
     quit_all = False
     skipped: set[str] = set()  # кадры, пройденные без боксов в этой сессии (чтобы Space не возвращался к ним)
 
+    # --- собираем список роликов (папка, кадры, папка меток) ---
+    entries = []
     for vid in vids:
         vdir = Path(vid)
         if not vdir.is_dir():
@@ -256,123 +263,187 @@ def main() -> int:
         if not imgs:
             print(f"[!] нет кадров в {vdir}")
             continue
-        ldir = labels_root / vname
+        entries.append({"vdir": vdir, "vname": vname, "imgs": imgs, "ldir": labels_root / vname})
+    n_videos = len(entries)
+    if n_videos == 0:
+        print("Нет роликов с кадрами.")
+        return 1
 
-        # индекс первого неразмеченного (для --all), но не раньше --start
-        first = args.start
-        if args.all and args.start == 0:
-            for k, ip in enumerate(imgs):
-                if not (ldir / f"{ip.stem}.txt").exists():
-                    first = k
-                    break
-        first = min(max(0, first), len(imgs) - 1)
+    def first_unannotated(entry, after: int = -1):
+        """Индекс первого неразмеченного (и не пропущенного в сессии) кадра после `after` (или -1 = с начала)."""
+        for k in range(after + 1, len(entry["imgs"])):
+            st_k = entry["imgs"][k].stem
+            if not (entry["ldir"] / f"{st_k}.txt").exists() and st_k not in skipped:
+                return k
+        return None
 
-        idx = first
-        cur_img_path = imgs[idx]
-        img, w, h, boxes, scale = load_frame(vdir, cur_img_path, ldir / f"{cur_img_path.stem}.txt")
+    def open_video(vi: int, start_idx: int | None = None, initial: bool = False):
+        """Открыть ролик vi на кадре start_idx.
+
+        Если start_idx не задан: при первом открытии учитывается --start, иначе (и при --all)
+        открывается первый неразмеченный кадр (или 0, если всё размечено).
+        """
+        e = entries[vi]
+        vdir, vname, imgs, ldir = e["vdir"], e["vname"], e["imgs"], e["ldir"]
+        if start_idx is None:
+            if initial and args.start:
+                start_idx = args.start
+            else:
+                k = first_unannotated(e) if args.all else 0
+                start_idx = 0 if k is None else k
+        start_idx = min(max(0, start_idx), len(imgs) - 1)
+        idx = start_idx
+        ip = imgs[idx]
+        img, w, h, boxes, scale = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
         st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "scale": scale, "undo": []})
         st["cur"] = {
-            "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": cur_img_path.stem,
-            "img_path": cur_img_path, "lbl_path": ldir / f"{cur_img_path.stem}.txt",
-            "w": w, "h": h, "dirty": False,
+            "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
+            "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
+            "vid_pos": f"{vi + 1}/{n_videos}",
         }
+        return e, idx
 
-        while True:
-            cv2.imshow(WIN, render(st))
-            raw_key = cv2.waitKeyEx(20)
-            if raw_key == -1:  # нет нажатия
-                continue
-            key = ord("q") if raw_key == 27 else (raw_key & 0xFF)
+    vi = 0
+    if args.all and not args.start:
+        # при --all стартуем с первого ролика, где есть неразмеченные кадры
+        picked = next((k for k in range(n_videos) if first_unannotated(entries[k]) is not None), None)
+        if picked is None:
+            print("Все кадры размечены — нечего размечать.")
+            cv2.destroyAllWindows()
+            return 0
+        vi = picked
+    entry, idx = open_video(vi, initial=True)
 
-            cur = st["cur"]
-            frame_changed = False
-            if key in (ord("d"), KEY_RIGHT):  # следующий
-                save_frame(st)
-                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
-                    skipped.add(imgs[cur["idx"]].stem)
-                new_idx = cur["idx"] + args.step
-                frame_changed = new_idx < len(imgs)
-                if frame_changed:
-                    idx = new_idx
-            elif key in (ord("a"), KEY_LEFT):  # предыдущий
-                save_frame(st)
-                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
-                    skipped.add(imgs[cur["idx"]].stem)
-                new_idx = cur["idx"] - args.step
-                frame_changed = new_idx >= 0
-                if frame_changed:
-                    idx = new_idx
-            elif key == 32:  # space -> следующая кадра без метки (и ещё не пройденный в этой сессии)
-                save_frame(st)
-                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
-                    skipped.add(imgs[cur["idx"]].stem)
-                nxt = None
-                for k in range(cur["idx"] + 1, len(imgs)):
-                    stem_k = imgs[k].stem
-                    if not (ldir / f"{stem_k}.txt").exists() and stem_k not in skipped:
-                        nxt = k
+    while not quit_all:
+        vdir, vname, imgs, ldir = entry["vdir"], entry["vname"], entry["imgs"], entry["ldir"]
+        cv2.imshow(WIN, render(st))
+        raw_key = cv2.waitKeyEx(20)
+        if raw_key == -1:  # нет нажатия
+            continue
+        key = ord("q") if raw_key == 27 else (raw_key & 0xFF)
+
+        cur = st["cur"]
+        frame_changed = False
+        goto_video = 0  # +1 следующий ролик, -1 предыдущий
+
+        if key in (ord("d"), KEY_RIGHT):  # следующий кадр
+            save_frame(st)
+            if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                skipped.add(imgs[cur["idx"]].stem)
+            new_idx = cur["idx"] + args.step
+            if new_idx < len(imgs):
+                idx = new_idx
+                frame_changed = True
+            elif vi + 1 < n_videos:
+                print(f"  конец ролика {cur.get('vid_pos')} -> следующий ролик")
+                goto_video = 1
+            else:
+                print("  это последний кадр последнего ролика (Q — выход)")
+        elif key in (ord("a"), KEY_LEFT):  # предыдущий кадр
+            save_frame(st)
+            if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                skipped.add(imgs[cur["idx"]].stem)
+            new_idx = cur["idx"] - args.step
+            if new_idx >= 0:
+                idx = new_idx
+                frame_changed = True
+            elif vi > 0:
+                print(f"  начало ролика {cur.get('vid_pos')} -> предыдущий ролик")
+                goto_video = -1
+            else:
+                print("  это первый кадр первого ролика")
+        elif key == ord("v") or raw_key == 9:  # V / Tab — следующий ролик
+            save_frame(st)
+            if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                skipped.add(imgs[cur["idx"]].stem)
+            if vi + 1 < n_videos:
+                goto_video = 1
+            else:
+                print("  это последний ролик")
+        elif key == ord("b"):  # B — предыдущий ролик
+            save_frame(st)
+            if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                skipped.add(imgs[cur["idx"]].stem)
+            if vi > 0:
+                goto_video = -1
+            else:
+                print("  это первый ролик")
+        elif key == 32:  # Space -> следующий неразмеченный кадр (в этом или следующих роликах)
+            save_frame(st)
+            if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                skipped.add(imgs[cur["idx"]].stem)
+            nxt = first_unannotated(entry, after=cur["idx"])
+            if nxt is not None:
+                idx = nxt
+                frame_changed = True
+            else:
+                found = None
+                for dvi in range(vi + 1, n_videos):
+                    k = first_unannotated(entries[dvi])
+                    if k is not None:
+                        found = (dvi, k)
                         break
-                if nxt is None:
-                    print("Дальше нет неразмеченных кадров.")
+                if found is None:
+                    print("Больше нет неразмеченных кадров.")
                 else:
-                    idx = nxt
-                    frame_changed = True
-            elif key in (ord("s"),):
-                if st["boxes"]:
-                    save_frame(st)
-                    print(f"  сохранено: {cur['lbl_path'].name} ({len(st['boxes'])} bbox)")
-                elif cur["dirty"]:
-                    save_frame(st)  # удалит прежнюю метку, если она была
-                    print("  кадр без боксов — метка удалена, кадр игнорируется")
-                else:
-                    print("  кадр без боксов — не сохраняется (игнорируется)")
-                cur["dirty"] = False
-            elif key in (ord("q"), 27):
+                    vi, k = found
+                    entry, idx = open_video(vi, start_idx=k)
+                    continue
+        elif key in (ord("s"),):
+            if st["boxes"]:
                 save_frame(st)
-                quit_all = True
-                break
-            elif key == ord("c"):  # копировать с предыдущего кадра
-                prev_lbl = ldir / f"{imgs[cur['idx'] - 1].stem}.txt" if cur["idx"] > 0 else None
-                if prev_lbl is not None and prev_lbl.exists():
-                    st["undo"].append([b[:] for b in st["boxes"]])
-                    st["undo"] = st["undo"][-30:]
-                    st["boxes"] = ac.norm_to_boxes(prev_lbl.read_text(encoding="utf-8", errors="replace").splitlines(), cur["w"], cur["h"])
-                    st["sel"] = None
-                    cur["dirty"] = True
-                else:
-                    print("Нет метки на предыдущем кадре.")
-            elif key == ord("x"):
+                print(f"  сохранено: {cur['lbl_path'].name} ({len(st['boxes'])} bbox)")
+            elif cur["dirty"]:
+                save_frame(st)  # удалит прежнюю метку, если она была
+                print("  кадр без боксов — метка удалена, кадр игнорируется")
+            else:
+                print("  кадр без боксов — не сохраняется (игнорируется)")
+            cur["dirty"] = False
+        elif key in (ord("q"), 27):
+            save_frame(st)
+            quit_all = True
+            break
+        elif key == ord("c"):  # копировать с предыдущего кадра
+            prev_lbl = ldir / f"{imgs[cur['idx'] - 1].stem}.txt" if cur["idx"] > 0 else None
+            if prev_lbl is not None and prev_lbl.exists():
                 st["undo"].append([b[:] for b in st["boxes"]])
                 st["undo"] = st["undo"][-30:]
-                st["boxes"] = []
+                st["boxes"] = ac.norm_to_boxes(prev_lbl.read_text(encoding="utf-8", errors="replace").splitlines(), cur["w"], cur["h"])
                 st["sel"] = None
                 cur["dirty"] = True
-            elif key == ord("z"):
-                if st["undo"]:
-                    st["boxes"] = st["undo"].pop()
-                    st["sel"] = None
-                    cur["dirty"] = True
-            elif key in (8, 46, 127, ord("e")):  # delete selected
-                if st["sel"] is not None and 0 <= st["sel"] < len(st["boxes"]):
-                    st["undo"].append([b[:] for b in st["boxes"]])
-                    st["undo"] = st["undo"][-30:]
-                    st["boxes"].pop(st["sel"])
-                    st["sel"] = None
-                    cur["dirty"] = True
+            else:
+                print("Нет метки на предыдущем кадре.")
+        elif key == ord("x"):
+            st["undo"].append([b[:] for b in st["boxes"]])
+            st["undo"] = st["undo"][-30:]
+            st["boxes"] = []
+            st["sel"] = None
+            cur["dirty"] = True
+        elif key == ord("z"):
+            if st["undo"]:
+                st["boxes"] = st["undo"].pop()
+                st["sel"] = None
+                cur["dirty"] = True
+        elif key in (8, 46, 127, ord("e")):  # delete selected
+            if st["sel"] is not None and 0 <= st["sel"] < len(st["boxes"]):
+                st["undo"].append([b[:] for b in st["boxes"]])
+                st["undo"] = st["undo"][-30:]
+                st["boxes"].pop(st["sel"])
+                st["sel"] = None
+                cur["dirty"] = True
 
-            if frame_changed:
-                ip = imgs[idx]
-                img, w, h, boxes, scale = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
-                st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "scale": scale, "undo": []})
-                st["cur"] = {
-                    "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
-                    "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
-                }
-            elif quit_all:
-                break
-
-        if quit_all:
-            break
+        if goto_video:
+            vi += goto_video
+            entry, idx = open_video(vi)
+        elif frame_changed:
+            ip = imgs[idx]
+            img, w, h, boxes, scale = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
+            st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "scale": scale, "undo": []})
+            st["cur"] = {
+                "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
+                "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
+                "vid_pos": f"{vi + 1}/{n_videos}",
+            }
 
     cv2.destroyAllWindows()
     print("Готово. Не забудьте проверить: python scripts/dataset_stats.py --check-frames --show-samples 20")
