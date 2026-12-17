@@ -83,7 +83,7 @@ def main() -> int:
         translate=0.1, scale=0.5,              # разный масштаб/кадрирование
         fliplr=0.5, flipud=0.0,
         mosaic=1.0, mixup=0.0,
-        erasing=0.2, blur=0.05,                # окклюзии/размытие
+        erasing=0.2,                            # окклюзии (случайные маски)
         verbose=True,
         exist_ok=True,
     )

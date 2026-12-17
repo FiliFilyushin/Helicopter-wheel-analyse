@@ -140,7 +140,7 @@ def parse_args():
     ap.add_argument("--source", required=True, help="видеофайл, папка/поток: путь, индекс камеры (0) или URL (rtsp://...)")
     ap.add_argument("--model", default=str(ROOT / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt"),
                     help=".pt (или .onnx/.engine) с весами модели")
-    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--conf", type=float, default=0.15)
     ap.add_argument("--iou", type=float, default=0.5)
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--device", default="", help="'' = авто (GPU если есть), '0', 'cpu'")
