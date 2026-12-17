@@ -10,6 +10,7 @@ data/raw_videos/*
 data/frames/
 data/dataset/
 data/rejected/
+data/draft_labels/
 data/inference/
 outputs/
 runs/

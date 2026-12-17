@@ -300,6 +300,48 @@ def main() -> int:
     check(lbl1.exists() and abs(cx - 200 / VW0) < 1e-3 and abs(cy - 250 / VH0) < 1e-3,
           "после D (следующий кадр) зум сброшен к «вписать»")
 
+    # ============ Сценарий 5: черновики модели (draft_labels) ============
+    print("Сценарий 5: черновики модели")
+    sb5 = SANDBOX / "drafts"
+    if sb5.exists():
+        shutil.rmtree(sb5)
+    make_frames(sb5 / "frames" / "z", n=4, prefix="z_f", w=W4, h=H4)
+    L5 = sb5 / "labels"
+    D5 = sb5 / "drafts"
+    common5 = ["--frames-dir", str(sb5 / "frames"), "--labels-dir", str(L5), "--draft-dir", str(D5)]
+
+    def write_draft(stem, n_boxes=2, line="0 0.3 0.3 0.1 0.1"):
+        p = D5 / "z" / f"{stem}.txt"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("".join(f"{line}\n" for _ in range(n_boxes)), encoding="utf-8")
+        return p
+
+    # 5a. черновик на f0 -> D без правок -> черновик принят как финальная метка, файл черновика удалён
+    d0 = write_draft("z_f000000", n_boxes=2)
+    run_annotate(common5 + ["--video", "z"], [ord("d")])
+    f0l = L5 / "z" / "z_f000000.txt"
+    check(f0l.exists() and len(f0l.read_text(encoding="utf-8").strip().splitlines()) == 2,
+          "черновик f0: D без правок -> сохранён в labels (2 bbox)")
+    check(not d0.exists(), "черновик f0 удалён после принятия")
+
+    # 5b. черновик на f1 -> X (очистить) -> D -> метки нет, черновик удалён (кадр игнорируется)
+    d1 = write_draft("z_f000001", n_boxes=1)
+    run_annotate(common5 + ["--video", "z", "--start", "1"], [ord("x"), ord("d")])
+    check(not (L5 / "z" / "z_f000001.txt").exists(), "черновик f1: X + D -> метки нет (кадр игнорируется)")
+    check(not d1.exists(), "черновик f1 удалён после отклонения")
+
+    # 5c. черновик на f2 -> сразу Q -> ничего не сохранено, черновик на месте (кадр не подтверждён)
+    d2 = write_draft("z_f000002", n_boxes=1)
+    run_annotate(common5 + ["--video", "z", "--start", "2"], [ord("q")])
+    check(not (L5 / "z" / "z_f000002.txt").exists() and d2.exists(),
+          "черновик f2: Q без подтверждения -> метка не записана, черновик на месте")
+
+    # 5d. черновик загружен, пользователь поправил (нарисовал ещё бокс) -> Q -> сохранено с правкой
+    run_annotate(common5 + ["--video", "z", "--start", "2"], [(ord("q"), lambda cb: draw_box(cb, 200, 140, 260, 200))])
+    f2l = L5 / "z" / "z_f000002.txt"
+    check(f2l.exists() and len(f2l.read_text(encoding="utf-8").strip().splitlines()) == 2 and not d2.exists(),
+          "черновик f2 + правка + Q -> сохранено 2 bbox, черновик удалён")
+
     shutil.rmtree(SANDBOX, ignore_errors=True)
     print("\nИТОГ:", "annotate flow: все проверки пройдены" if ok else "annotate flow: ЕСТЬ ОШИБКИ")
     return 0 if ok else 2

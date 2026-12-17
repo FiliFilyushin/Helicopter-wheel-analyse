@@ -12,6 +12,11 @@
     python scripts/annotate.py --all                # все видео из data/frames по очереди
     python scripts/annotate.py --all --pilot        # только пилотные кадры (data/pilot_frames.txt)
 
+Черновики модели (scripts/predraft_labels.py -> data/draft_labels/<video_id>/<frame>.txt):
+    если финальной метки у кадра нет, а черновик есть — боксы черновика показываются в статусе
+    "DRAFT (model)". D/S сохраняют их как финальную метку (черновик удаляется), правки обычные;
+    X + D — кадр без колёс (игнорируется, черновик удаляется); Q без подтверждения — черновик остаётся.
+
 Управление:
     ЛКМ+протяжка        нарисовать новый bbox
     ЛКМ по bbox         выбрать; протяжка внутри — переместить
@@ -72,6 +77,10 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="пройти все видео из --frames-dir")
     ap.add_argument("--frames-dir", default=str(ROOT / "data" / "frames"))
     ap.add_argument("--labels-dir", default=str(ROOT / "data" / "labels"))
+    ap.add_argument("--draft-dir", default=str(ROOT / "data" / "draft_labels"),
+                    help="папка с черновиками меток от модели (scripts/predraft_labels.py): "
+                         "если финальной метки нет, а черновик есть — боксы черновика показываются для проверки; "
+                         "D/S сохраняют их как финальную метку (черновик удаляется), X+D — кадр игнорируется")
     ap.add_argument("--start", type=int, default=0, help="стартовый индекс кадра в списке")
     ap.add_argument("--step", type=int, default=1, help="шаг по кадрам (2 = каждый второй)")
     ap.add_argument("--pilot", action="store_true",
@@ -86,6 +95,7 @@ def main() -> int:
 
     frames_root = Path(args.frames_dir)
     labels_root = Path(args.labels_dir)
+    draft_root = Path(args.draft_dir)
 
     pilot_map: dict[str, list[str]] = {}
     if args.pilot:
@@ -126,15 +136,19 @@ def main() -> int:
         s = state or st
         return ac.view_geom(cur["w"], cur["h"], s["zoom"], s["center"], WIN_W, WIN_H)
 
-    def load_frame(vdir: Path, img_path: Path, lbl_path: Path):
+    def load_frame(vdir: Path, img_path: Path, lbl_path: Path, draft_path: Path | None = None):
         img = imread_unicode(img_path)
         if img is None:
             raise RuntimeError(f"не читается кадр: {img_path}")
         h, w = img.shape[:2]
         boxes = []
+        from_draft = False
         if lbl_path.exists():
             boxes = ac.norm_to_boxes(lbl_path.read_text(encoding="utf-8", errors="replace").splitlines(), w, h)
-        return img, w, h, boxes
+        elif draft_path is not None and draft_path.exists():
+            boxes = ac.norm_to_boxes(draft_path.read_text(encoding="utf-8", errors="replace").splitlines(), w, h)
+            from_draft = bool(boxes)
+        return img, w, h, boxes, from_draft
 
     def reset_view():
         st["zoom"] = 1.0
@@ -151,10 +165,10 @@ def main() -> int:
         """Сохранить кадр: метка пишется, только если на кадре есть боксы.
 
         Кадр без боксов считается НЕразмеченным и игнорируется (файл метки не создаётся;
-        если раньше он был — удаляется).
+        если раньше он был — удаляется). Черновик модели при сохранении/очистке кадра удаляется.
         """
         cur = state["cur"]
-        if cur is None or not cur["dirty"]:
+        if cur is None or not (cur["dirty"] or cur.get("draft")):
             return
         lbl_path, w, h = cur["lbl_path"], cur["w"], cur["h"]
         lines = ac.boxes_to_norm(state["boxes"], w, h)
@@ -163,7 +177,15 @@ def main() -> int:
             lbl_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         elif lbl_path.exists():
             lbl_path.unlink()
+        dp = cur.get("draft_path")
+        if dp is not None:
+            try:
+                if dp.exists():
+                    dp.unlink()
+            except OSError:
+                pass
         cur["dirty"] = False
+        cur["draft"] = False
 
     def on_mouse(event, xw, yw, flags, param):
         cur = st["cur"]
@@ -276,7 +298,9 @@ def main() -> int:
         vname = cur["vid_name"]
         n_frames = cur["n_frames"]
         if cur["dirty"]:
-            status = "UNSAVED"
+            status = "UNSAVED (draft edited)" if cur.get("draft") else "UNSAVED"
+        elif cur.get("draft"):
+            status = "DRAFT (model): D=accept | X=ignore"
         elif state["boxes"]:
             status = "saved"
         elif cur["lbl_path"].exists():
@@ -320,7 +344,8 @@ def main() -> int:
         if not imgs:
             print(f"[!] нет кадров в {vdir}")
             continue
-        entries.append({"vdir": vdir, "vname": vname, "imgs": imgs, "ldir": labels_root / vname})
+        entries.append({"vdir": vdir, "vname": vname, "imgs": imgs, "ldir": labels_root / vname,
+                        "ddir": draft_root / vname})
     n_videos = len(entries)
     if n_videos == 0:
         print("Нет роликов с кадрами.")
@@ -341,7 +366,7 @@ def main() -> int:
         открывается первый неразмеченный кадр (или 0, если всё размечено).
         """
         e = entries[vi]
-        vdir, vname, imgs, ldir = e["vdir"], e["vname"], e["imgs"], e["ldir"]
+        vdir, vname, imgs, ldir, ddir = e["vdir"], e["vname"], e["imgs"], e["ldir"], e["ddir"]
         if start_idx is None:
             if initial and args.start:
                 start_idx = args.start
@@ -351,12 +376,14 @@ def main() -> int:
         start_idx = min(max(0, start_idx), len(imgs) - 1)
         idx = start_idx
         ip = imgs[idx]
-        img, w, h, boxes = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
+        dpath = ddir / f"{ip.stem}.txt"
+        img, w, h, boxes, from_draft = load_frame(vdir, ip, ldir / f"{ip.stem}.txt", dpath)
         st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "undo": [],
                    "zoom": 1.0, "center": None})
         st["cur"] = {
             "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
-            "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
+            "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "draft_path": dpath,
+            "w": w, "h": h, "dirty": False, "draft": from_draft,
             "vid_pos": f"{vi + 1}/{n_videos}",
         }
         return e, idx
@@ -373,7 +400,7 @@ def main() -> int:
     entry, idx = open_video(vi, initial=True)
 
     while not quit_all:
-        vdir, vname, imgs, ldir = entry["vdir"], entry["vname"], entry["imgs"], entry["ldir"]
+        vdir, vname, imgs, ldir, ddir = entry["vdir"], entry["vname"], entry["imgs"], entry["ldir"], entry["ddir"]
         cv2.imshow(WIN, render(st))
         raw_key = cv2.waitKeyEx(20)
         if raw_key == -1:  # нет нажатия
@@ -464,7 +491,10 @@ def main() -> int:
                 print("  кадр без боксов — не сохраняется (игнорируется)")
             cur["dirty"] = False
         elif key in (ord("q"), 27):
-            save_frame(st)
+            if cur["dirty"]:
+                save_frame(st)
+            elif cur.get("draft"):
+                print("  черновик не подтверждён (D — принять, X — игнорировать) — вышел без сохранения")
             quit_all = True
             break
         elif key == ord("c"):  # копировать с предыдущего кадра
@@ -501,12 +531,14 @@ def main() -> int:
             entry, idx = open_video(vi)
         elif frame_changed:
             ip = imgs[idx]
-            img, w, h, boxes = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
+            dpath = ddir / f"{ip.stem}.txt"
+            img, w, h, boxes, from_draft = load_frame(vdir, ip, ldir / f"{ip.stem}.txt", dpath)
             st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "undo": [],
                        "zoom": 1.0, "center": None})
             st["cur"] = {
                 "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
-                "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
+                "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "draft_path": dpath,
+                "w": w, "h": h, "dirty": False, "draft": from_draft,
                 "vid_pos": f"{vi + 1}/{n_videos}",
             }
 
