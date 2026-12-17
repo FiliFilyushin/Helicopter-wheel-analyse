@@ -1,0 +1,24 @@
+﻿[rutube] Extracting URL: https://rutube.ru/video/6050b24a6b3d96e82060341d94790b8a/
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading video JSON
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading options JSON
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading m3u8 information
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading m3u8 information
+[info] Available formats for 6050b24a6b3d96e82060341d94790b8a:
+ID             EXT RESOLUTION FPS |  FILESIZE   TBR PROTO | VCODEC      ACODEC
+---------------------------------------------------------------------------------
+default-571-0  mp4 432x232     25 | ~ 6.81MiB  571k m3u8  | avc1.42c01f mp4a.40.2
+default-571-1  mp4 432x232     25 | ~ 6.81MiB  571k m3u8  | avc1.42c01f mp4a.40.2
+m3u8-571-0     mp4 432x232     25 | ~ 6.81MiB  571k m3u8  | avc1.42c01f mp4a.40.2
+m3u8-571-1     mp4 432x232     25 | ~ 6.81MiB  571k m3u8  | avc1.42c01f mp4a.40.2
+default-1377-0 mp4 640x360     25 | ~16.42MiB 1377k m3u8  | avc1.42c01f mp4a.40.2
+default-1377-1 mp4 640x360     25 | ~16.42MiB 1377k m3u8  | avc1.42c01f mp4a.40.2
+m3u8-1377-0    mp4 640x360     25 | ~16.42MiB 1377k m3u8  | avc1.42c01f mp4a.40.2
+m3u8-1377-1    mp4 640x360     25 | ~16.42MiB 1377k m3u8  | avc1.42c01f mp4a.40.2
+default-1867-0 mp4 856x480     25 | ~22.26MiB 1867k m3u8  | avc1.4d401f mp4a.40.2
+default-1867-1 mp4 856x480     25 | ~22.26MiB 1867k m3u8  | avc1.4d401f mp4a.40.2
+m3u8-1867-0    mp4 856x480     25 | ~22.26MiB 1867k m3u8  | avc1.4d401f mp4a.40.2
+m3u8-1867-1    mp4 856x480     25 | ~22.26MiB 1867k m3u8  | avc1.4d401f mp4a.40.2
+default-1817-0 mp4 1280x720    25 | ~21.66MiB 1817k m3u8  | avc1.640029 mp4a.40.2
+default-1817-1 mp4 1280x720    25 | ~21.66MiB 1817k m3u8  | avc1.640029 mp4a.40.2
+m3u8-1817-0    mp4 1280x720    25 | ~21.66MiB 1817k m3u8  | avc1.640029 mp4a.40.2
+m3u8-1817-1    mp4 1280x720    25 | ~21.66MiB 1817k m3u8  | avc1.640029 mp4a.40.2

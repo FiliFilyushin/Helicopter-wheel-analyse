@@ -23,6 +23,7 @@ runs/
 *.zip
 
 # Прочее
+sandbox/
 .idea/
 .vscode/
 .DS_Store

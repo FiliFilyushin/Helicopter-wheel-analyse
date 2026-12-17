@@ -24,17 +24,23 @@ data/
   dataset/           собранный датасет (images/, labels/, dataset.yaml, split_info.json)
 docs/
   annotation_guide.md               правила разметки
-  label_studio_labeling_config.xml  готовый шаблон проекта Label Studio
+  label_studio_labeling_config.xml  шаблон проекта Label Studio (если размечать там)
 scripts/
   check_env.py         проверка окружения/CUDA и бенчмарк YOLO
+  search_rutube.py     поиск роликов-кандидатов через API Rutube (YouTube недоступен)
   add_video.py         добавить видео в videos.csv (авто-параметры)
   extract_frames.py    нарезка кадров для разметки
+  annotate.py          встроенный offline-аннотатор bbox (OpenCV, без интернета)
+  annot_core.py        чистая логика аннотатора (тесты: test_annot_core.py)
   import_labels.py     импорт экспорта YOLO из Label Studio
   dataset_stats.py     статистика/проверка разметки, контрольные картинки
   prepare_dataset.py   сборка датасета и сплита ПО ВИДЕО
   train.py             обучение
   evaluate.py          метрики + ошибка центра колеса
   detect_wheels.py     инференс: видеофайл или поток (камера/RTSP) -> видео + CSV
+  smoke_test.py        синтетический smoke-тест всего пайплайна без реальных данных
+tools/               yt-dlp.exe (скачивание видео с Rutube и др.)
+wheels/              заранее скачанные pip-колёса (для установки без ожидания сети)
 runs/                результаты обучения (чекпоинты, кривые)
 outputs/             результаты инференса
 ```
@@ -53,8 +59,9 @@ outputs/             результаты инференса
 # 3. Нарезать кадры для разметки (2 кадра/с)
 .\.venv\Scripts\python.exe scripts\extract_frames.py --all-raw --fps 2
 
-# 4. Разметить в Label Studio (см. docs/annotation_guide.md), экспортировать YOLO-zip, импортировать:
-.\.venv\Scripts\python.exe scripts\import_labels.py --export "C:\Downloads\labelstudio-export.zip"
+# 4. Разметить (встроенный аннотатор, см. docs/annotation_guide.md):
+.\.venv\Scripts\python.exe scripts\annotate.py --all
+#    ...или в Label Studio -> Export YOLO zip -> import_labels.py --export export.zip
 
 # 5. Проверить разметку
 .\.venv\Scripts\python.exe scripts\dataset_stats.py --check-frames --show-samples 20
