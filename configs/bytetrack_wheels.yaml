@@ -1,0 +1,17 @@
+# Настройки ByteTrack под колёса вертолёта (наследник ultralytics bytetrack.yaml).
+#
+# Отличия от стандартных:
+#   - track_low_thresh 0.05: слабые детекции (0.05..0.20) продолжают уже существующие треки
+#     (колесо «мигает» на 0.05..0.2 -> трек не рвётся), но новых треков не создают;
+#   - new_track_thresh 0.30: новый трек заводится только по уверенной детекции
+#     (меньше ложных треков на палубе/интерьере);
+#   - track_buffer 60: потерянный трек живёт 2 с при 30 fps (перекрытие, камера ушла и вернулась).
+#
+# Использование: --tracker configs/bytetrack_wheels.yaml --conf 0.05
+tracker_type: bytetrack
+track_high_thresh: 0.20
+track_low_thresh: 0.05
+new_track_thresh: 0.30
+track_buffer: 60
+match_thresh: 0.8
+fuse_score: True

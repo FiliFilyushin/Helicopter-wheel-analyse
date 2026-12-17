@@ -1,21 +1,31 @@
 """Детекция и трекинг колёс вертолёта: видеофайл или поток (камера / RTSP).
 
 Что делает:
-  1) находит колёса YOLO-моделью;
-  2) присваивает каждому колесу стабильный id (ByteTrack) на всё видео;
-  3) сглаживает центр каждого колеса (фильтр One-Euro);
-  4) для файлов дополнительно интерполирует короткие пропуски (окклюзия, размытие);
-  5) сохраняет размеченное видео, CSV с координатами центров и meta.json.
+  1) находит колёса YOLO-моделью (низкий порог conf, чтобы не терять слабые детекции);
+  2) присваивает каждому колесу стабильный id (BoT-SORT с компенсацией движения камеры,
+     configs/botsort_wheels.yaml) и отбрасывает боксы, не привязанные ни к одному треку
+     (это ложные срабатывания на палубе/интерьере);
+  3) отбрасывает короткие/слабые треки (фильтр по длине и уверенности: палуба без вертолёта,
+     кабина, блики не доживают до min-track-frames кадров или не проходят порог conf);
+  4) сглаживает центр каждого колеса (фильтр One-Euro);
+  5) для файлов дополнительно интерполирует короткие пропуски (окклюзия, размытие);
+  6) сохраняет размеченное видео, CSV с координатами центров и meta.json.
 
 Примеры:
-    # офлайн-видео
+    # офлайн-видео (настройки фильтра по умолчанию)
     python scripts/detect_wheels.py --source data/raw_videos/mi8_01.mp4 --model runs/train/yolo11n_640/weights/best.pt
+
+    # максимальный recall на мелких колёсах (TTA, ~2x медленнее)
+    python scripts/detect_wheels.py --source video.mp4 --augment
+
+    # без TTA (быстрее)
+    python scripts/detect_wheels.py --source video.mp4 --no-augment
 
     # веб-камера / RTSP / видео без сохранения видеофайла
     python scripts/detect_wheels.py --source 0 --show
     python scripts/detect_wheels.py --source rtsp://user:pass@192.168.1.10:554/stream1 --no-video
 
-    # быстрый прогон без трекинга/сглаживания
+    # быстрый прогон без трекинга/сглаживания (все детекции, без фильтра треков)
     python scripts/detect_wheels.py --source video.mp4 --no-track --no-smooth
 
 CSV: frame, time_sec, wheel_id, x, y, raw_x, raw_y, x1, y1, x2, y2, conf, origin
@@ -31,7 +41,7 @@ import json
 import math
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +125,64 @@ def interpolate_rows(rows: list[dict], max_gap: int) -> list[dict]:
     return added
 
 
+def track_is_valid(hits: int, confs: list[float], min_frames: int, min_conf: float, strong_conf: float) -> bool:
+    """Годится ли трек как колесо: достаточно длинный и достаточно уверенный.
+
+    Короткие/слабые треки — это, как правило, ложные срабатывания (палуба, интерьер кабины),
+    а настоящие колёса либо держатся долго, либо имеют уверенные пики (max conf).
+    """
+    if min_frames <= 0:
+        return True
+    if hits < min_frames or not confs:
+        return False
+    s = sorted(confs)
+    med = s[len(s) // 2]
+    return med >= min_conf or s[-1] >= strong_conf
+
+
+class TrackQuality:
+    """Онлайн-фильтр качества треков (для потока): трек считается подтверждённым,
+    когда набрал min_frames детекций и проходит порог по медиане/максимуму conf."""
+
+    def __init__(self, min_frames: int, min_conf: float, strong_conf: float):
+        self.min_frames = int(min_frames)
+        self.min_conf = float(min_conf)
+        self.strong_conf = float(strong_conf)
+        self.confs: dict[int, list[float]] = defaultdict(list)
+        self._confirmed: dict[int, bool] = {}
+
+    def update(self, tid: int, conf: float) -> None:
+        if self.min_frames <= 0 or tid < 0:
+            return
+        cs = self.confs[tid]
+        cs.append(float(conf))
+        if len(cs) < self.min_frames:
+            self._confirmed[tid] = False
+        elif not self._confirmed.get(tid):
+            self._confirmed[tid] = track_is_valid(len(cs), cs, self.min_frames, self.min_conf, self.strong_conf)
+
+    def confirmed(self, tid: int) -> bool:
+        if self.min_frames <= 0 or tid < 0:
+            return True
+        return self._confirmed.get(tid, False)
+
+
+def filter_tracks(rows: list[dict], min_frames: int, min_conf: float, strong_conf: float):
+    """Офлайн-фильтр: убирает строки треков, не прошедших track_is_valid.
+    Возвращает (оставленные_строки, сколько_строк_отброшено, сколько_треков_отброшено)."""
+    if min_frames <= 0:
+        return rows, 0, 0
+    confs: dict[int, list[float]] = defaultdict(list)
+    for r in rows:
+        tid = int(r["wheel_id"])
+        if tid >= 0 and r["origin"] == "detected" and r["conf"] != "":
+            confs[tid].append(float(r["conf"]))
+    keep = {tid for tid, cs in confs.items()
+            if track_is_valid(len(cs), cs, min_frames, min_conf, strong_conf)}
+    kept = [r for r in rows if int(r["wheel_id"]) < 0 or int(r["wheel_id"]) in keep]
+    return kept, len(rows) - len(kept), len(confs) - len(keep)
+
+
 def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str):
     img = frame.copy()
     for r in drows:
@@ -140,12 +208,29 @@ def parse_args():
     ap.add_argument("--source", required=True, help="видеофайл, папка/поток: путь, индекс камеры (0) или URL (rtsp://...)")
     ap.add_argument("--model", default=str(ROOT / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt"),
                     help=".pt (или .onnx/.engine) с весами модели")
-    ap.add_argument("--conf", type=float, default=0.15)
+    ap.add_argument("--conf", type=float, default=0.05,
+                    help="порог детекций; по умолчанию 0.05, чтобы слабые детекции (0.05..0.20) "
+                         "продолжали существующие треки (новые треки заводятся от new_track_thresh в трекере)")
     ap.add_argument("--iou", type=float, default=0.5)
     ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--augment", action=argparse.BooleanOptionalAction, default=None,
+                    help="TTA (test-time augmentation) при инференсе: заметно выше recall на мелких колёсах, "
+                         "~2x медленнее. По умолчанию включено для офлайн-видео и выключено для потока "
+                         "(реальное время); принудительно: --augment / --no-augment")
     ap.add_argument("--device", default="", help="'' = авто (GPU если есть), '0', 'cpu'")
     ap.add_argument("--no-track", action="store_true", help="без трекера (id не присваиваются, -1)")
-    ap.add_argument("--tracker", default="bytetrack.yaml", help="bytetrack.yaml или botsort.yaml")
+    ap.add_argument("--tracker", default=str(ROOT / "configs" / "botsort_wheels.yaml"),
+                    help="конфиг трекера (по умолчанию configs/botsort_wheels.yaml: BoT-SORT + компенсация движения камеры)")
+    ap.add_argument("--keep-untracked", action="store_true",
+                    help="оставлять детекции, не привязанные трекером (id=-1). По умолчанию они отбрасываются: "
+                         "это обычно ложные срабатывания на палубе/интерьере")
+    ap.add_argument("--min-track-frames", type=int, default=8,
+                    help="мин. число кадров с детекцией, чтобы трек считался колесом (0 = без фильтра)")
+    ap.add_argument("--min-track-conf", type=float, default=0.35,
+                    help="мин. медианная уверенность трека (иначе трек отбрасывается; "
+                         "на мелких колёсах модель уверена слабо, поэтому порог умеренный)")
+    ap.add_argument("--strong-conf", type=float, default=0.65,
+                    help="если у трека был хоть один кадр с conf >= этого порога, трек остаётся даже при низкой медиане")
     ap.add_argument("--no-smooth", action="store_true", help="не сглаживать центр")
     ap.add_argument("--min-cutoff", type=float, default=1.0, help="One-Euro: сила сглаживания (меньше = глаже)")
     ap.add_argument("--beta", type=float, default=0.05, help="One-Euro: реакция на быстрые движения (больше = отзывчивее)")
@@ -215,6 +300,8 @@ def main() -> int:
     smooth = use_track and not args.no_smooth
     # в потоке интерполяция «задним числом» невозможна
     max_gap = 0 if is_stream else args.max_gap
+    # TTA: по умолчанию для файлов (качество важнее скорости), для потока — выключено
+    use_tta = (not is_stream) if args.augment is None else bool(args.augment)
 
     writer = None
     if save_video and width > 0 and height > 0:
@@ -234,7 +321,13 @@ def main() -> int:
     filters: dict[int, tuple[OneEuroFilter, OneEuroFilter]] = {}
     last_seen: dict[int, int] = {}
     rows: list[dict] = []            # только для офлайн-режима
-    frame_rows: dict[int, list[dict]] = defaultdict(list)
+    min_frames = args.min_track_frames if use_track else 0
+    quality = TrackQuality(min_frames, args.min_track_conf, args.strong_conf)
+    pending: deque = deque()         # буфер кадров потока, пока трек не подтверждён
+    stream_stop = False
+    untracked_dropped = 0
+    dropped_rows = 0
+    dropped_tracks = 0
 
     frame_idx = 0
     processed = 0
@@ -243,6 +336,28 @@ def main() -> int:
     infer_time = 0.0
     tracks_seen: set[int] = set()
     t_start = time.perf_counter()
+
+    def emit_stream(img_frame, fi: int, ts: float, dets: list[dict]) -> None:
+        nonlocal total_dets, detected_frames, stream_stop
+        kept = [r for r in dets if quality.confirmed(int(r["wheel_id"]))]
+        if kept:
+            detected_frames += 1
+        total_dets += len(kept)
+        for r in kept:
+            if int(r["wheel_id"]) >= 0:
+                tracks_seen.add(int(r["wheel_id"]))
+        if csv_writer is not None:
+            for r in kept:
+                csv_writer.writerow(r)
+            csv_file.flush()
+        if writer is not None or args.show:
+            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {Path(args.model).name}")
+            if args.show:
+                cv2.imshow("wheels", img)
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    stream_stop = True
+            if writer is not None:
+                writer.write(img)
 
     try:
         while True:
@@ -254,10 +369,10 @@ def main() -> int:
             t_inf = time.perf_counter()
             if use_track:
                 res = model.track(frame, persist=True, tracker=args.tracker, conf=args.conf, iou=args.iou,
-                                  imgsz=args.imgsz, device=device, verbose=False)[0]
+                                  imgsz=args.imgsz, augment=use_tta, device=device, verbose=False)[0]
             else:
                 res = model.predict(frame, conf=args.conf, iou=args.iou, imgsz=args.imgsz,
-                                    device=device, verbose=False)[0]
+                                    augment=use_tta, device=device, verbose=False)[0]
             infer_time += time.perf_counter() - t_inf
 
             drows = []
@@ -271,6 +386,11 @@ def main() -> int:
                     x1, y1, x2, y2 = (float(v) for v in xyxy[k])
                     c = float(confs[k])
                     tid = int(ids[k]) if ids is not None else -1
+                    if use_track and tid < 0 and not args.keep_untracked:
+                        untracked_dropped += 1
+                        continue
+                    if use_track and tid >= 0:
+                        quality.update(tid, c)
                     raw_x, raw_y = (x1 + x2) / 2.0, (y1 + y2) / 2.0
                     x, y = raw_x, raw_y
                     if smooth and tid >= 0:
@@ -281,9 +401,6 @@ def main() -> int:
                         fx, fy = filters[tid]
                         x, y = fx(raw_x, t), fy(raw_y, t)
                         last_seen[tid] = frame_idx
-                        tracks_seen.add(tid)
-                    elif tid >= 0:
-                        tracks_seen.add(tid)
                     row = {
                         "frame": frame_idx, "time_sec": round(t, 4), "wheel_id": tid,
                         "x": round(x, 2), "y": round(y, 2),
@@ -292,36 +409,28 @@ def main() -> int:
                         "conf": round(c, 4), "origin": "detected",
                     }
                     drows.append(row)
-                    total_dets += 1
-            if drows:
-                detected_frames += 1
 
             if is_stream:
-                if csv_writer is not None:
-                    for r in drows:
-                        csv_writer.writerow(r)
-                    csv_file.flush()
-                if writer is not None or args.show:
-                    img = draw_frame(cv2, frame, drows, frame_idx, t,
-                                     f"det={len(drows)} | {Path(args.model).name}") if (writer or args.show) else frame
-                    if args.show:
-                        cv2.imshow("wheels", img)
-                        if cv2.waitKey(1) & 0xFF == ord("q"):
-                            processed += 1
-                            frame_idx += 1
-                            break
-                    if writer is not None:
-                        writer.write(img)
+                need_img = (writer is not None or args.show)
+                pending.append((frame.copy() if need_img else None, frame_idx, t, drows))
+                delay = max(1, min_frames)
+                if len(pending) >= delay:
+                    img_f, fi_p, t_p, dets_p = pending.popleft()
+                    emit_stream(img_f, fi_p, t_p, dets_p)
             else:
                 rows.extend(drows)
-                frame_rows[frame_idx] = drows
 
             processed += 1
             frame_idx += 1
-            if args.max_frames and processed >= args.max_frames:
+            if stream_stop or (args.max_frames and processed >= args.max_frames):
                 break
             if frame_idx % 200 == 0:
                 print(f"  кадр {frame_idx}: найдено колёс {len(drows)}, среднее время инференса {infer_time / processed * 1000:.1f} мс")
+
+        if is_stream:
+            while pending and not stream_stop:
+                img_f, fi_p, t_p, dets_p = pending.popleft()
+                emit_stream(img_f, fi_p, t_p, dets_p)
     finally:
         cap.release()
         if is_stream and writer is not None:
@@ -336,6 +445,11 @@ def main() -> int:
 
     if not is_stream:
         base_rows = rows
+        base_rows, dropped_rows, dropped_tracks = filter_tracks(
+            base_rows, min_frames, args.min_track_conf, args.strong_conf)
+        total_dets = len(base_rows)
+        detected_frames = len({int(r["frame"]) for r in base_rows})
+        tracks_seen = {int(r["wheel_id"]) for r in base_rows if int(r["wheel_id"]) >= 0}
         extra = interpolate_rows(base_rows, max_gap)
         n_interp = len(extra)
         all_rows = sorted(base_rows + extra, key=lambda r: (int(r["frame"]), int(r["wheel_id"])))
@@ -374,8 +488,14 @@ def main() -> int:
         "source": str(args.source),
         "stream": is_stream,
         "model": str(args.model),
-        "conf": args.conf, "iou": args.iou, "imgsz": args.imgsz, "device": device,
+        "conf": args.conf, "iou": args.iou, "imgsz": args.imgsz, "augment": use_tta, "device": device,
         "tracking": use_track, "tracker": args.tracker if use_track else None,
+        "keep_untracked": args.keep_untracked,
+        "track_filter": {"min_frames": min_frames, "min_conf": args.min_track_conf,
+                         "strong_conf": args.strong_conf} if use_track else None,
+        "dropped_untracked_boxes": untracked_dropped if use_track else 0,
+        "dropped_track_rows": dropped_rows if not is_stream else None,
+        "dropped_tracks": dropped_tracks if not is_stream else None,
         "smoothing": smooth,
         "one_euro": {"min_cutoff": args.min_cutoff, "beta": args.beta, "d_cutoff": args.d_cutoff} if smooth else None,
         "max_gap_frames": max_gap,
@@ -399,6 +519,9 @@ def main() -> int:
           f"(~{processed / elapsed:.1f} FPS обработки, инференс {infer_time / processed * 1000:.1f} мс/кадр)")
     print(f"Детекций: {total_dets} | кадров с детекциями: {detected_frames}/{processed} | "
           f"треков: {len(tracks_seen)} | интерполировано строк: {n_interp}")
+    if use_track:
+        extra = f", строк коротких/слабых треков: {dropped_rows}, треков: {dropped_tracks}" if not is_stream else ""
+        print(f"Отфильтровано: боксов без трека: {untracked_dropped}{extra}")
     if save_csv:
         print(f"CSV : {csv_path}")
     print(f"Meta: {meta_path}")
