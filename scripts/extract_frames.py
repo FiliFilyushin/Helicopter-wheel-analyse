@@ -41,6 +41,9 @@ def extract(video: Path, out_root: Path, fps: float, max_frames: int | None,
             quality: int, overwrite: bool) -> int:
     import cv2
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from imgio import imwrite_unicode
+
     vid = safe_id(video.stem)
     out = out_root / vid
     out.mkdir(parents=True, exist_ok=True)
@@ -70,8 +73,11 @@ def extract(video: Path, out_root: Path, fps: float, max_frames: int | None,
         name = f"{vid}_f{idx:06d}.jpg"
         dst = out / name
         if overwrite or not dst.exists():
-            cv2.imwrite(str(dst), frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
-        rows.append((idx, idx / src_fps, name))
+            ok_w = imwrite_unicode(str(dst), frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+            if not ok_w and not dst.exists():
+                print(f"[!] не удалось записать кадр: {dst}")
+        if dst.exists():
+            rows.append((idx, idx / src_fps, name))
         if max_frames and len(rows) >= max_frames:
             break
     cap.release()

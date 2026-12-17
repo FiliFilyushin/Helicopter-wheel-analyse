@@ -108,7 +108,7 @@ def main() -> int:
                         "fps": 25, "width": 640, "height": 360, "duration_sec": 2.0})
 
     # 3. extract_frames (проверяем через add_video на копии: он читает/пишет data/videos.csv, поэтому пропускаем)
-    if run([py, "scripts/extract_frames.py", "--raw-dir", str(raw), "--out", str(frames), "--fps", "2"]):
+    if run([py, "scripts/extract_frames.py", "--all-raw", "--raw-dir", str(raw), "--out", str(frames), "--fps", "2"]):
         failures.append("extract_frames")
 
     # 4. Синтетическая разметка (каждый сохранённый кадр)

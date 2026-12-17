@@ -28,10 +28,16 @@ docs/
 scripts/
   check_env.py         проверка окружения/CUDA и бенчмарк YOLO
   search_rutube.py     поиск роликов-кандидатов через API Rutube (YouTube недоступен)
+  register_videos.py   регистрация скачанных видео в data/videos.csv + авто-сплит
+  preview_videos.py    контактные листы (превью) роликов -> outputs/previews
+  screen_videos.py     COCO-предфильтр: где техника крупная
+  screen_world.py      YOLO-World: насколько крупный вертолёт в кадре
+  make_pilot_list.py   пилотный список кадров data/pilot_frames.txt
   add_video.py         добавить видео в videos.csv (авто-параметры)
   extract_frames.py    нарезка кадров для разметки
-  annotate.py          встроенный offline-аннотатор bbox (OpenCV, без интернета)
+  annotate.py          встроенный offline-аннотатор bbox (OpenCV)
   annot_core.py        чистая логика аннотатора (тесты: test_annot_core.py)
+  imgio.py             юникод-безопасные imread/imwrite
   import_labels.py     импорт экспорта YOLO из Label Studio
   dataset_stats.py     статистика/проверка разметки, контрольные картинки
   prepare_dataset.py   сборка датасета и сплита ПО ВИДЕО
@@ -47,7 +53,39 @@ outputs/             результаты инференса
 
 ## Быстрый старт
 
-Окружение уже создано: `.venv` (Python 3.13, torch 2.7.1+cu118, Ultralytics).
+Окружение: `C:\Users\maksf\venvs\heli_wheels` (Python 3.13, torch 2.7.1+cu118, torchvision 0.22.1+cu118,
+ultralytics 8.4.244, opencv 5.1). В проекте `.venv` — симлинк (junction) на него: на диске E: мало места.
+
+Проверено на этом ПК: CUDA доступна (GTX 970, sm_52, 4 ГБ), YOLO11n predict 1920×1080 @ imgsz=640 —
+~17 мс/кадр (~58 FPS).
+
+### Текущее состояние (что уже сделано)
+
+- 21 видео посадок на палубу скачано в `data/raw_videos/` (Rutube), зарегистрированы в `data/videos.csv`,
+  сплит по видео: train ~70% / val ~15% / test ~15% по длительности.
+- Кадры нарезаны с частотой 1 кадр/с -> `data/frames/<video_id>/` (3508 кадров).
+- Превью роликов: `outputs/previews/<video_id>.jpg` (сетка 9 кадров с таймкодами).
+- Предфильтр `data/screening.csv` (COCO) и `data/world_helicopter.csv` (YOLO-World, где вертолёт крупный).
+- Пилотный список на разметку: `data/pilot_frames.txt` (195 кадров, ~10 на ролик).
+- Smoke-тест всего пайплайна на синтетике: `scripts/smoke_test.py` — проходит.
+
+### Следующий шаг: пилотная разметка (нужны ваши глаза)
+
+```powershell
+# открыть аннотатор на пилотных кадрах (по очереди все ролики)
+.\.venv\Scripts\python.exe scripts\annotate.py --all --pilot
+# или по одному ролику:
+.\.venv\Scripts\python.exe scripts\annotate.py --video 6050b24a6b3d96e82060341d94790b8a --pilot
+```
+
+В аннотаторе: протяжка ЛКМ — новый bbox вокруг колеса; `S` — сохранить (пустой файл = кадр без колёс);
+`D`/`→` — следующий кадр; `A`/`←` — предыдущий; `Delete` — удалить выбранный; `X` — очистить кадр;
+`Пробел` — следующий неразмеченный; `Q` — выход. Подробно — `docs/annotation_guide.md`.
+
+После разметки пилота (~150–200 кадров) — обучение первого baseline, разбор ошибок и доразметка
+с предсказаниями модели в качестве черновика (active learning).
+
+### Полный цикл (когда разметка есть)
 
 ```powershell
 # 1. Проверка окружения и скорости на GPU

@@ -1,0 +1,40 @@
+﻿[rutube] Extracting URL: https://rutube.ru/video/14942620ddf829a06a0a565795e5dbbc/
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading video JSON
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading options JSON
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading m3u8 information
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading m3u8 information
+[info] 14942620ddf829a06a0a565795e5dbbc: Downloading 1 format(s): m3u8-445-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 13
+[download] Destination: data\raw_videos\14942620ddf829a06a0a565795e5dbbc.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/d9257bbf3cda475a5064fe1a8c73af5c/
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading video JSON
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading options JSON
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading m3u8 information
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading m3u8 information
+[info] d9257bbf3cda475a5064fe1a8c73af5c: Downloading 1 format(s): m3u8-8112-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 61
+[download] Destination: data\raw_videos\d9257bbf3cda475a5064fe1a8c73af5c.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/dedbb9e32ba6da508f689ade1a8a430f/
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading video JSON
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading options JSON
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading m3u8 information
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading m3u8 information
+[info] dedbb9e32ba6da508f689ade1a8a430f: Downloading 1 format(s): m3u8-1757-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 16
+[download] Destination: data\raw_videos\dedbb9e32ba6da508f689ade1a8a430f.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/ff539bbfe14c0550bc7679bd5edbdf87/
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading video JSON
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading options JSON
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading m3u8 information
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading m3u8 information
+[info] ff539bbfe14c0550bc7679bd5edbdf87: Downloading 1 format(s): m3u8-455-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 67
+[download] Destination: data\raw_videos\ff539bbfe14c0550bc7679bd5edbdf87.mp4
+[download] Download completed

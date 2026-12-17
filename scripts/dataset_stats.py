@@ -115,6 +115,9 @@ def main() -> int:
 
     if args.show_samples > 0:
         import cv2
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from imgio import imread_unicode, imwrite_unicode
+
         all_txt = [t for vd in videos for t in sorted(vd.glob("*.txt"))]
         rng = random.Random(args.seed)
         rng.shuffle(all_txt)
@@ -131,7 +134,7 @@ def main() -> int:
                     break
             if img_path is None:
                 continue
-            img = cv2.imread(str(img_path))
+            img = imread_unicode(img_path)
             if img is None:
                 continue
             H, W = img.shape[:2]
@@ -140,7 +143,7 @@ def main() -> int:
                 x2, y2 = int((cx + w / 2) * W), int((cy + h / 2) * H)
                 cv2.rectangle(img, (x1, y1), (x2, y2), (0, 220, 0), 2)
                 cv2.circle(img, (int(cx * W), int(cy * H)), 3, (0, 0, 255), -1)
-            cv2.imwrite(str(out / f"{txt.stem}.jpg"), img)
+            imwrite_unicode(str(out / f"{txt.stem}.jpg"), img)
             shown += 1
             if shown >= args.show_samples:
                 break
