@@ -47,6 +47,61 @@ def main() -> int:
         assert approx(a, c, 1e-2), (a, c)
     # центр
     assert ac.center_of([100, 100, 200, 200]) == (150.0, 150.0)
+
+    # ---- вид окна: вписать / зум / панорама ----
+    # «вписать»: мелкие кадры растягиваются, большие — уменьшаются
+    VW, VH, s0 = ac.fit_size(320, 240, 1280, 760)
+    assert (VW, VH) == (1013, 760) and approx((s0,), (760 / 240,), 1e-9), (VW, VH, s0)
+    VW, VH, s0 = ac.fit_size(1920, 1080, 1280, 760)
+    assert (VW, VH) == (1280, 720) and approx((s0,), (1280 / 1920,), 1e-9), (VW, VH, s0)
+
+    # zoom=1: виден весь кадр целиком
+    W2, H2 = 1920, 1080
+    g = ac.view_geom(W2, H2, 1.0, None, 1280, 760)
+    assert (g["ix0"], g["iy0"], g["cw"], g["ch"]) == (0, 0, W2, H2), g
+    assert approx((g["sx"], g["sy"]), (1280 / W2, 720 / H2), 1e-9)
+    assert approx(ac.screen_to_image(g, 0, 0), (0, 0)) and approx(ac.screen_to_image(g, 1280, 720), (W2, H2))
+
+    # зум колесом вокруг курсора: точка под курсором остаётся на месте
+    for anchor in ((640, 360), (300, 200), (1100, 650)):
+        g0 = ac.view_geom(W2, H2, 1.0, None, 1280, 760)
+        p_before = ac.screen_to_image(g0, *anchor)
+        z, c = ac.zoom_view(W2, H2, 1.0, None, 4.0, anchor, 1280, 760)
+        g1 = ac.view_geom(W2, H2, z, c, 1280, 760)
+        p_after = ac.screen_to_image(g1, *anchor)
+        assert z == 4.0
+        assert abs(p_after[0] - p_before[0]) <= 1.0 and abs(p_after[1] - p_before[1]) <= 1.0, (anchor, p_before, p_after)
+        # масштаб зума в 4 раза больше «вписать»
+        assert approx((g1["sx"],), (g0["sx"] * 4,), 0.02), (g1["sx"], g0["sx"])
+        # окно не выходит за кадр
+        assert 0 <= g1["ix0"] and g1["ix0"] + g1["cw"] <= W2 and 0 <= g1["iy0"] and g1["iy0"] + g1["ch"] <= H2
+
+    # зум к центру без якоря: центр вида не меняется
+    z, c = ac.zoom_view(W2, H2, 1.0, None, 2.0, None, 1280, 760)
+    assert z == 2.0 and approx(c, (W2 / 2, H2 / 2))
+
+    # предел приближения: не больше MAX_SCREEN_SCALE экранных px на px кадра
+    z, c = ac.zoom_view(W2, H2, 1.0, None, 1000.0, (640, 360), 1280, 760)
+    g = ac.view_geom(W2, H2, z, c, 1280, 760)
+    assert z == ac.max_zoom(W2, H2, 1280, 760) and approx((g["sx"],), (ac.MAX_SCREEN_SCALE,), 0.05), (z, g["sx"])
+    # уменьшение ниже 1 -> сброс к «вписать»
+    z, c = ac.zoom_view(W2, H2, 4.0, (500, 400), 0.01, None, 1280, 760)
+    assert z == 1.0 and approx(c, (W2 / 2, H2 / 2)), (z, c)
+
+    # ограничение центра: окно не уезжает за край кадра
+    cx, cy = ac.clamp_view_center(W2, H2, 4.0, -500, -500)
+    assert approx((cx, cy), (W2 / 8, H2 / 8)), (cx, cy)
+    cx, cy = ac.clamp_view_center(W2, H2, 4.0, 99999, 99999)
+    assert approx((cx, cy), (W2 - W2 / 8, H2 - H2 / 8)), (cx, cy)
+    assert approx(ac.clamp_view_center(W2, H2, 1.0, 10, 20), (W2 / 2, H2 / 2))  # при zoom=1 центр зафиксирован
+
+    # панорама: при zoom=4 кадр едет за курсором; при zoom=1 ничего не двигается
+    g = ac.view_geom(W2, H2, 4.0, (W2 / 2, H2 / 2), 1280, 760)
+    nc = ac.pan_view(W2, H2, 4.0, (W2 / 2, H2 / 2), 100.0, 50.0, 1280, 760)
+    assert approx(nc, (W2 / 2 - 100.0 / g["sx"], H2 / 2 - 50.0 / g["sy"]), 1e-6), (nc, g["sx"])
+    nc = ac.pan_view(W2, H2, 1.0, None, 100.0, 50.0, 1280, 760)
+    assert approx(nc, (W2 / 2, H2 / 2))
+
     print("annot_core: все тесты пройдены")
     return 0
 

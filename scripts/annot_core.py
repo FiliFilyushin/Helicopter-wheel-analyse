@@ -1,4 +1,5 @@
-"""Чистая логика разметки bbox (без GUI): hit-test, перемещение, ресайз, нормализация.
+"""Чистая логика разметки bbox (без GUI): hit-test, перемещение, ресайз, нормализация,
+а также геометрия вида окна (вписать/зум/панорама).
 
 Используется scripts/annotate.py; тестируется отдельно (scripts/test_annot_core.py).
 Все bbox в пикселях исходного кадра: [x1, y1, x2, y2] (float).
@@ -105,3 +106,105 @@ def norm_to_boxes(lines, W, H):
 
 def center_of(box):
     return (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+
+
+# ---------------------------------------------------------------------------
+# Вид окна: «вписать в окно» (с растягиванием мелких кадров), зум, панорама.
+#
+# Вид задаётся парой (zoom, center): zoom — множитель к масштабу «вписать» (>= 1),
+# center — точка кадра (в пикселях), которая находится в центре окна.
+# В окне показывается прямоугольник кадра img[iy0:iy0+ch, ix0:ix0+cw], растянутый до VW×VH.
+# Соответствие координат: xw = (x - ix0) * sx,  yw = (y - iy0) * sy.
+# ---------------------------------------------------------------------------
+
+MAX_SCREEN_SCALE = 6.0  # максимум экранных пикселей на пиксель кадра (предел приближения)
+
+
+def fit_size(w, h, win_w, win_h):
+    """Размер окна под кадр w×h: кадр вписывается в win_w×win_h, мелкие кадры растягиваются.
+
+    Возвращает (VW, VH, base_scale), где base_scale — экранных пикселей на пиксель кадра
+    в режиме «вписать».
+    """
+    s0 = min(win_w / float(w), win_h / float(h))
+    return max(1, int(round(w * s0))), max(1, int(round(h * s0))), s0
+
+
+def max_zoom(w, h, win_w, win_h, max_screen_scale=MAX_SCREEN_SCALE):
+    """Предельный zoom (множитель к «вписать»), при котором масштаб <= max_screen_scale."""
+    _, _, s0 = fit_size(w, h, win_w, win_h)
+    return max(1.0, max_screen_scale / s0)
+
+
+def clamp_view_center(w, h, zoom, cx, cy):
+    """Ограничивает центр вида так, чтобы окно не выходило за пределы кадра."""
+    z = max(1.0, float(zoom))
+    if z <= 1.0:
+        return w / 2.0, h / 2.0
+    hw, hh = w / (2.0 * z), h / (2.0 * z)
+    cx = min(max(float(cx), hw), w - hw)
+    cy = min(max(float(cy), hh), h - hh)
+    return cx, cy
+
+
+def view_geom(w, h, zoom, center, win_w, win_h, max_screen_scale=MAX_SCREEN_SCALE):
+    """Геометрия видимой области (см. комментарий выше).
+
+    Возвращает dict: ix0, iy0, cw, ch (вырез из кадра), sx, sy (экранных px на px кадра),
+    VW, VH (размер окна), zoom и center (уже с учётом ограничений).
+    """
+    VW, VH, s0 = fit_size(w, h, win_w, win_h)
+    z = max(1.0, min(float(zoom), max(1.0, max_screen_scale / s0)))
+    cx, cy = center if center is not None else (w / 2.0, h / 2.0)
+    cx, cy = clamp_view_center(w, h, z, cx, cy)
+    vis_w, vis_h = w / z, h / z
+    x0 = min(max(0.0, cx - vis_w / 2.0), w - vis_w)
+    y0 = min(max(0.0, cy - vis_h / 2.0), h - vis_h)
+    cw = min(w, max(1, int(round(vis_w))))
+    ch = min(h, max(1, int(round(vis_h))))
+    ix0 = min(max(0, int(round(x0))), w - cw)
+    iy0 = min(max(0, int(round(y0))), h - ch)
+    return {"ix0": ix0, "iy0": iy0, "cw": cw, "ch": ch,
+            "sx": VW / cw, "sy": VH / ch, "VW": VW, "VH": VH, "zoom": z, "center": (cx, cy)}
+
+
+def screen_to_image(geom, xw, yw):
+    """Экранные координаты окна -> координаты кадра."""
+    return geom["ix0"] + xw / geom["sx"], geom["iy0"] + yw / geom["sy"]
+
+
+def image_to_screen(geom, x, y):
+    """Координаты кадра -> экранные координаты окна."""
+    return (x - geom["ix0"]) * geom["sx"], (y - geom["iy0"]) * geom["sy"]
+
+
+def zoom_view(w, h, zoom, center, factor, anchor, win_w, win_h, max_screen_scale=MAX_SCREEN_SCALE):
+    """Изменить зум в factor раз; точка кадра под `anchor` (экранные x, y) остаётся на месте.
+
+    anchor=None — зум к центру окна. Возвращает (new_zoom, (new_cx, new_cy)).
+    """
+    g = view_geom(w, h, zoom, center, win_w, win_h, max_screen_scale)
+    zmax = max_zoom(w, h, win_w, win_h, max_screen_scale)
+    z = max(1.0, min(g["zoom"] * float(factor), zmax))
+    cx, cy = g["center"]
+    if anchor is not None and z > 1.0:
+        ax, ay = anchor
+        px, py = screen_to_image(g, ax, ay)       # точка кадра под якорем (при старом виде)
+        s = g["sx"] * (z / g["zoom"])             # новый масштаб
+        ncx = px - (ax - g["VW"] / 2.0) / s
+        ncy = py - (ay - g["VH"] / 2.0) / s
+        ncx, ncy = clamp_view_center(w, h, z, ncx, ncy)
+    else:
+        ncx, ncy = cx, cy
+    if z <= 1.0:
+        ncx, ncy = w / 2.0, h / 2.0
+    return z, (ncx, ncy)
+
+
+def pan_view(w, h, zoom, center, dx_screen, dy_screen, win_w, win_h, max_screen_scale=MAX_SCREEN_SCALE):
+    """Панорамирование: сдвиг изображения за курсором на (dx_screen, dy_screen) экранных px."""
+    g = view_geom(w, h, zoom, center, win_w, win_h, max_screen_scale)
+    cx, cy = g["center"]
+    ncx = cx - dx_screen / g["sx"]
+    ncy = cy - dy_screen / g["sy"]
+    return clamp_view_center(w, h, g["zoom"], ncx, ncy)

@@ -28,6 +28,13 @@
     V / Tab             следующий ролик
     B                   предыдущий ролик
     Q / Esc             выход (автосохранение, если есть боксы)
+
+Вид (зум):
+    колесо мыши        приблизить/отдалить вокруг курсора (до ~6 экранных px на px кадра)
+    правая кнопка+тяга панорамирование увеличенного кадра
+    + / = , -           приблизить / отдалить к центру окна
+    0                   сброс к «вписать в окно» (мелкие кадры растягиваются до окна)
+    При переходе на другой кадр/ролик зум сбрасывается.
 """
 from __future__ import annotations
 
@@ -108,9 +115,16 @@ def main() -> int:
         return 1
 
     st = {  # состояние GUI, общее для всех видео
-        "boxes": [], "sel": None, "drag": None, "img": None, "scale": 1.0,
+        "boxes": [], "sel": None, "drag": None, "img": None,
+        "zoom": 1.0,          # множитель к «вписать в окно» (>=1)
+        "center": None,       # точка кадра (x, y) в центре окна; None = центр кадра
         "cur": None, "undo": [], "img_cache": {},
     }
+
+    def view_geom(state=None):
+        cur = (state or st)["cur"]
+        s = state or st
+        return ac.view_geom(cur["w"], cur["h"], s["zoom"], s["center"], WIN_W, WIN_H)
 
     def load_frame(vdir: Path, img_path: Path, lbl_path: Path):
         img = imread_unicode(img_path)
@@ -120,8 +134,18 @@ def main() -> int:
         boxes = []
         if lbl_path.exists():
             boxes = ac.norm_to_boxes(lbl_path.read_text(encoding="utf-8", errors="replace").splitlines(), w, h)
-        scale = min(1.0, WIN_W / w, WIN_H / h)
-        return img, w, h, boxes, scale
+        return img, w, h, boxes
+
+    def reset_view():
+        st["zoom"] = 1.0
+        st["center"] = None
+
+    def set_zoom(factor, anchor=None):
+        cur = st["cur"]
+        if cur is None:
+            return
+        z, c = ac.zoom_view(cur["w"], cur["h"], st["zoom"], st["center"], factor, anchor, WIN_W, WIN_H)
+        st["zoom"], st["center"] = z, c
 
     def save_frame(state):
         """Сохранить кадр: метка пишется, только если на кадре есть боксы.
@@ -141,17 +165,37 @@ def main() -> int:
             lbl_path.unlink()
         cur["dirty"] = False
 
-    def to_img_xy(state, xw, yw):
-        s = state["scale"]
-        return xw / s, yw / s
-
     def on_mouse(event, xw, yw, flags, param):
         cur = st["cur"]
         if cur is None:
             return
-        x, y = to_img_xy(st, xw, yw)
         W, H = cur["w"], cur["h"]
-        tol = 8.0 / st["scale"]
+
+        # --- зум колесом мыши вокруг курсора ---
+        if event == cv2.EVENT_MOUSEWHEEL:
+            delta = int(flags) >> 16  # cv2 на Windows кладёт дельту колеса в старшие 16 бит flags
+            if delta != 0:
+                set_zoom(1.25 if delta > 0 else 1.0 / 1.25, anchor=(xw, yw))
+            return
+
+        g = view_geom()
+        x, y = ac.screen_to_image(g, xw, yw)
+        tol = 8.0 / min(g["sx"], g["sy"])
+
+        # --- панорамирование правой кнопкой мыши ---
+        if event == cv2.EVENT_RBUTTONDOWN:
+            st["drag"] = {"mode": "pan", "xw": xw, "yw": yw}
+            return
+        if event == cv2.EVENT_RBUTTONUP:
+            if st["drag"] is not None and st["drag"]["mode"] == "pan":
+                st["drag"] = None
+            return
+        if event == cv2.EVENT_MOUSEMOVE and st["drag"] is not None and st["drag"]["mode"] == "pan":
+            d = st["drag"]
+            g = view_geom()
+            st["center"] = ac.pan_view(W, H, st["zoom"], st["center"], xw - d["xw"], yw - d["yw"], WIN_W, WIN_H)
+            d["xw"], d["yw"] = xw, yw
+            return
 
         if event == cv2.EVENT_LBUTTONDOWN:
             idx, part = ac.hit_test(st["boxes"], x, y, tol=tol)
@@ -199,14 +243,24 @@ def main() -> int:
     def render(state):
         cur = state["cur"]
         img = state["img"]
-        s = state["scale"]
-        canvas = cv2.resize(img, (int(round(cur["w"] * s)), int(round(cur["h"] * s))), interpolation=cv2.INTER_AREA)
-        hov_idx, hov_part = (None, None)
-        if st["drag"] is None:
-            # подсказка уголков под курсором не критична — просто подсветим выбранный
-            pass
+        g = ac.view_geom(cur["w"], cur["h"], state["zoom"], state["center"], WIN_W, WIN_H)
+        ix0, iy0, cw, ch = g["ix0"], g["iy0"], g["cw"], g["ch"]
+        sx, sy = g["sx"], g["sy"]
+        crop = img[iy0:iy0 + ch, ix0:ix0 + cw]
+        s_min = min(sx, sy)
+        if s_min < 1.0:
+            interp = cv2.INTER_AREA
+        elif max(sx, sy) > 2.0:
+            interp = cv2.INTER_CUBIC
+        else:
+            interp = cv2.INTER_LINEAR
+        canvas = cv2.resize(crop, (g["VW"], g["VH"]), interpolation=interp)
+
         for i, b in enumerate(state["boxes"]):
-            x1, y1, x2, y2 = (int(round(v * s)) for v in b)
+            x1 = int(round((b[0] - ix0) * sx))
+            y1 = int(round((b[1] - iy0) * sy))
+            x2 = int(round((b[2] - ix0) * sx))
+            y2 = int(round((b[3] - iy0) * sy))
             selected = (i == state["sel"])
             col = COL_SEL if selected else COL_BOX
             if st["drag"] is not None and st["drag"]["mode"] == "new" and i == st["drag"]["idx"]:
@@ -229,12 +283,15 @@ def main() -> int:
             status = "saved"
         else:
             status = "не размечен (пропуск)"
+        zoom_txt = f"zoom x{g['zoom']:.1f}"
+        if g["zoom"] > 1.0:
+            zoom_txt += " (0=fit)"
         line1 = (f"[ролик {cur.get('vid_pos', '?')}] {vname} | кадр {cur['idx'] + 1}/{n_frames} "
-                 f"| boxes: {len(state['boxes'])} | {status}")
-        line2 = ("draw=drag | move=inside | resize=corner | Del | C=copy prev | X=clear | Z=undo | S=save | "
-                 "A/D=prev/next frame | Space=next unannotated | V/B=next/prev video | Q=quit")
+                 f"| boxes: {len(state['boxes'])} | {zoom_txt} | {status}")
+        line2 = ("draw=LMB | move/resize=box | Del | C=copy prev | X=clear | Z=undo | S=save | A/D frame | "
+                 "Space unannot | V/B video | Q quit | wheel=zoom | RMB=pan | 0=fit")
         cv2.rectangle(canvas, (0, 0), (canvas.shape[1], 42), (0, 0, 0), -1)
-        cv2.putText(canvas, line1, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.52, COL_TXT, 1, cv2.LINE_AA)
+        cv2.putText(canvas, line1, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, COL_TXT, 1, cv2.LINE_AA)
         cv2.putText(canvas, line2, (8, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (200, 200, 200), 1, cv2.LINE_AA)
         return canvas
 
@@ -294,8 +351,9 @@ def main() -> int:
         start_idx = min(max(0, start_idx), len(imgs) - 1)
         idx = start_idx
         ip = imgs[idx]
-        img, w, h, boxes, scale = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
-        st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "scale": scale, "undo": []})
+        img, w, h, boxes = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
+        st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "undo": [],
+                   "zoom": 1.0, "center": None})
         st["cur"] = {
             "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
             "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
@@ -389,6 +447,12 @@ def main() -> int:
                     vi, k = found
                     entry, idx = open_video(vi, start_idx=k)
                     continue
+        elif key in (ord("+"), ord("=")):  # приблизить к центру окна
+            set_zoom(1.25)
+        elif key in (ord("-"), ord("_")):  # отдалить
+            set_zoom(1.0 / 1.25)
+        elif key == ord("0"):  # сброс к «вписать в окно»
+            reset_view()
         elif key in (ord("s"),):
             if st["boxes"]:
                 save_frame(st)
@@ -437,8 +501,9 @@ def main() -> int:
             entry, idx = open_video(vi)
         elif frame_changed:
             ip = imgs[idx]
-            img, w, h, boxes, scale = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
-            st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "scale": scale, "undo": []})
+            img, w, h, boxes = load_frame(vdir, ip, ldir / f"{ip.stem}.txt")
+            st.update({"boxes": boxes, "sel": None, "drag": None, "img": img, "undo": [],
+                       "zoom": 1.0, "center": None})
             st["cur"] = {
                 "vid_name": vname, "idx": idx, "n_frames": len(imgs), "name": ip.stem,
                 "img_path": ip, "lbl_path": ldir / f"{ip.stem}.txt", "w": w, "h": h, "dirty": False,
