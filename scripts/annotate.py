@@ -1,12 +1,16 @@
 """Лёгкий offline-аннотатор bbox для кадров (OpenCV GUI, без интернета и Label Studio).
 
 Разметка: один bbox = одно колесо (класс wheel). Файлы сохраняются сразу в формат YOLO:
-    data/labels/<video_id>/<frame>.txt   (строки "0 cx cy w h", пустой файл = кадр без колёс)
+    data/labels/<video_id>/<frame>.txt   (строки "0 cx cy w h")
+
+Кадр без боксов = НЕразмеченный: файл метки не создаётся, кадр просто игнорируется
+(в датасет не попадает). Если на кадре были боксы, а вы их все удалили — метка удаляется.
 
 Запуск:
     python scripts/annotate.py --video mi8_01
     python scripts/annotate.py --video mi8_01 --start 40
     python scripts/annotate.py --all                # все видео из data/frames по очереди
+    python scripts/annotate.py --all --pilot        # только пилотные кадры (data/pilot_frames.txt)
 
 Управление:
     ЛКМ+протяжка        нарисовать новый bbox
@@ -16,11 +20,11 @@
     C                   скопировать все bbox с предыдущего кадра (основной режим для видео!)
     X                   очистить кадр
     Z                   отменить последнее действие
-    S                   сохранить текущий кадр
-    D / →               следующий кадр (автосохранение)
-    A / ←               предыдущий кадр (автосохранение)
-    Пробел              перейти к следующему НЕразмеченному кадру (автосохранение)
-    Q / Esc             выход (автосохранение)
+    S                   сохранить текущий кадр (если боксов нет — кадр игнорируется)
+    D / →               следующий кадр (автосохранение, если есть боксы)
+    A / ←               предыдущий кадр (автосохранение, если есть боксы)
+    Пробел              к следующему НЕразмеченному кадру (пропущенные в этой сессии не возвращает)
+    Q / Esc             выход (автосохранение, если есть боксы)
 """
 from __future__ import annotations
 
@@ -117,13 +121,22 @@ def main() -> int:
         return img, w, h, boxes, scale
 
     def save_frame(state):
-        if state["cur"] is None or not state["cur"]["dirty"]:
+        """Сохранить кадр: метка пишется, только если на кадре есть боксы.
+
+        Кадр без боксов считается НЕразмеченным и игнорируется (файл метки не создаётся;
+        если раньше он был — удаляется).
+        """
+        cur = state["cur"]
+        if cur is None or not cur["dirty"]:
             return
-        img_path, lbl_path, w, h = state["cur"]["img_path"], state["cur"]["lbl_path"], state["cur"]["w"], state["cur"]["h"]
+        lbl_path, w, h = cur["lbl_path"], cur["w"], cur["h"]
         lines = ac.boxes_to_norm(state["boxes"], w, h)
-        lbl_path.parent.mkdir(parents=True, exist_ok=True)
-        lbl_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-        state["cur"]["dirty"] = False
+        if lines:
+            lbl_path.parent.mkdir(parents=True, exist_ok=True)
+            lbl_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        elif lbl_path.exists():
+            lbl_path.unlink()
+        cur["dirty"] = False
 
     def to_img_xy(state, xw, yw):
         s = state["scale"]
@@ -205,9 +218,16 @@ def main() -> int:
 
         vname = cur["vid_name"]
         n_frames = cur["n_frames"]
-        saved = "saved" if not cur["dirty"] else "UNSAVED"
-        line1 = f"{vname} | frame {cur['idx'] + 1}/{n_frames} ({cur['name']}) | boxes: {len(state['boxes'])} | {saved}"
-        line2 = "draw=drag | move=drag inside | resize=corner | Del | C=copy prev | X=clear | Z=undo | S=save | A/D or arrows | Space=next empty | Q=quit"
+        if cur["dirty"]:
+            status = "UNSAVED"
+        elif state["boxes"]:
+            status = "saved"
+        elif cur["lbl_path"].exists():
+            status = "saved"
+        else:
+            status = "не размечен (пропуск)"
+        line1 = f"{vname} | frame {cur['idx'] + 1}/{n_frames} ({cur['name']}) | boxes: {len(state['boxes'])} | {status}"
+        line2 = "draw=drag | move=drag inside | resize=corner | Del | C=copy prev | X=clear | Z=undo | S=save | A/D or arrows | Space=next unannotated | Q=quit"
         cv2.rectangle(canvas, (0, 0), (canvas.shape[1], 42), (0, 0, 0), -1)
         cv2.putText(canvas, line1, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.52, COL_TXT, 1, cv2.LINE_AA)
         cv2.putText(canvas, line2, (8, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (200, 200, 200), 1, cv2.LINE_AA)
@@ -218,6 +238,7 @@ def main() -> int:
     cv2.namedWindow(WIN, cv2.WINDOW_AUTOSIZE)
     cv2.setMouseCallback(WIN, on_mouse)
     quit_all = False
+    skipped: set[str] = set()  # кадры, пройденные без боксов в этой сессии (чтобы Space не возвращался к ним)
 
     for vid in vids:
         vdir = Path(vid)
@@ -267,21 +288,28 @@ def main() -> int:
             frame_changed = False
             if key in (ord("d"), KEY_RIGHT):  # следующий
                 save_frame(st)
+                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                    skipped.add(imgs[cur["idx"]].stem)
                 new_idx = cur["idx"] + args.step
                 frame_changed = new_idx < len(imgs)
                 if frame_changed:
                     idx = new_idx
             elif key in (ord("a"), KEY_LEFT):  # предыдущий
                 save_frame(st)
+                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                    skipped.add(imgs[cur["idx"]].stem)
                 new_idx = cur["idx"] - args.step
                 frame_changed = new_idx >= 0
                 if frame_changed:
                     idx = new_idx
-            elif key == 32:  # space -> next empty
+            elif key == 32:  # space -> следующая кадра без метки (и ещё не пройденный в этой сессии)
                 save_frame(st)
+                if not (ldir / f"{imgs[cur['idx']].stem}.txt").exists():
+                    skipped.add(imgs[cur["idx"]].stem)
                 nxt = None
                 for k in range(cur["idx"] + 1, len(imgs)):
-                    if not (ldir / f"{imgs[k].stem}.txt").exists():
+                    stem_k = imgs[k].stem
+                    if not (ldir / f"{stem_k}.txt").exists() and stem_k not in skipped:
                         nxt = k
                         break
                 if nxt is None:
@@ -290,8 +318,14 @@ def main() -> int:
                     idx = nxt
                     frame_changed = True
             elif key in (ord("s"),):
-                save_frame(st)
-                print(f"  сохранено: {cur['lbl_path'].name} ({len(st['boxes'])} bbox)")
+                if st["boxes"]:
+                    save_frame(st)
+                    print(f"  сохранено: {cur['lbl_path'].name} ({len(st['boxes'])} bbox)")
+                elif cur["dirty"]:
+                    save_frame(st)  # удалит прежнюю метку, если она была
+                    print("  кадр без боксов — метка удалена, кадр игнорируется")
+                else:
+                    print("  кадр без боксов — не сохраняется (игнорируется)")
                 cur["dirty"] = False
             elif key in (ord("q"), 27):
                 save_frame(st)
