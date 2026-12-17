@@ -1,7 +1,6 @@
 video_id,file,url,helicopter,view,conditions,lighting,fps,width,height,duration_sec,split,notes
 12391cb55e50a1ab9796ec844aede772,data/raw_videos/12391cb55e50a1ab9796ec844aede772.mp4,https://rutube.ru/video/12391cb55e50a1ab9796ec844aede772/,,deck,rough_sea,day,30.000,320,240,172.6,train,Посадка вертолета на палубу в сложных метео
 14942620ddf829a06a0a565795e5dbbc,data/raw_videos/14942620ddf829a06a0a565795e5dbbc.mp4,https://rutube.ru/video/14942620ddf829a06a0a565795e5dbbc/,,deck,clear,day,30.000,640,480,66.4,train,Вертолет садится на корабль на Темзе в Лондоне
-243cba1055ccda26a1518e0baa0628e1,data/raw_videos/243cba1055ccda26a1518e0baa0628e1.mp4,https://rutube.ru/video/243cba1055ccda26a1518e0baa0628e1/,,deck,clear,day,30.000,576,360,146.4,train,посадка на палубу
 309be9fe84029fbb5736eff3a0cc5e17,data/raw_videos/309be9fe84029fbb5736eff3a0cc5e17.mp4,https://rutube.ru/video/309be9fe84029fbb5736eff3a0cc5e17/,,deck,rough_sea,day,29.970,1280,720,126.8,train,Великолепная посадка вертолёта на палубу корабля во время шторма!
 53674061814a892b973d73aa44f77584,data/raw_videos/53674061814a892b973d73aa44f77584.mp4,https://rutube.ru/video/53674061814a892b973d73aa44f77584/,,deck,rough_sea,day,25.000,320,256,134.9,train,Посадка вертолета на качающуюся палубу!
 56f1f6fe27c3d6c4438af931494b27be,data/raw_videos/56f1f6fe27c3d6c4438af931494b27be.mp4,https://rutube.ru/video/56f1f6fe27c3d6c4438af931494b27be/,Ка-27,deck,clear,day,25.000,640,350,77.0,train,Посадки вертолетов Ка-27 на палубы кораблей Балтийского флота
