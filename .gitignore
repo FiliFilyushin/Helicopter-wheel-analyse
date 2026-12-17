@@ -1,0 +1,29 @@
+# Окружение
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Данные и результаты (тяжёлые файлы не коммитим)
+data/raw_videos/*
+!data/raw_videos/.gitkeep
+data/frames/
+data/labels/
+data/dataset/
+data/inference/
+outputs/
+runs/
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.mov
+*.webm
+*.zip
+
+# Прочее
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
