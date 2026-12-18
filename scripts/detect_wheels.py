@@ -229,11 +229,16 @@ def _fmt_time(sec: float) -> str:
     return f"{sec // 60}:{sec % 60:02d}"
 
 
-def estimate_ms_per_frame(width: int, height: int, use_tta: bool, use_track: bool = True) -> float:
-    """Грубая оценка времени на кадр (мс): калибровка по GTX 970 (720p ~56 мс, 1080p ~65 мс с TTA)."""
+def estimate_ms_per_frame(width: int, height: int, use_tta: bool, use_track: bool = True, imgsz: int = 640) -> float:
+    """Грубая оценка времени на кадр (мс): калибровка по GTX 970 (720p ~56 мс, 1080p ~65 мс с TTA, imgsz 640).
+
+    Время инференса YOLO растёт примерно как квадрат imgsz относительно 640 (960 -> ~2.25x).
+    """
     mp = (width * height) / 1e6 if (width > 0 and height > 0) else 0.92
     mp = max(0.1, mp)
     per_frame = (49.5 + 7.3 * mp) if use_tta else (24.0 + 5.5 * mp)
+    if imgsz and imgsz > 0 and imgsz != 640:
+        per_frame *= (float(imgsz) / 640.0) ** 2
     if not use_track:
         per_frame *= 0.85
     return per_frame
@@ -246,10 +251,10 @@ def estimate_render_ms_per_frame(width: int, height: int) -> float:
 
 
 def estimate_total_seconds(frames: int, width: int, height: int, use_tta: bool, save_video: bool,
-                           use_track: bool = True, device: str = "0") -> tuple[float, float, float]:
+                           use_track: bool = True, device: str = "0", imgsz: int = 640) -> tuple[float, float, float]:
     """Оценка (всего, этап 1, этап 2) в секундах. device='cpu' — грубый множитель ×10."""
     frames = max(0, int(frames))
-    s1 = frames * estimate_ms_per_frame(width, height, use_tta, use_track) / 1000.0
+    s1 = frames * estimate_ms_per_frame(width, height, use_tta, use_track, imgsz) / 1000.0
     s2 = frames * estimate_render_ms_per_frame(width, height) / 1000.0 if save_video else 0.0
     factor = 10.0 if str(device).strip().lower() == "cpu" else 1.0
     total = (s1 + s2) * factor + 3.0  # + загрузка модели/прогрев
@@ -364,6 +369,22 @@ def parse_args():
     return ap.parse_args()
 
 
+def resolve_model_path(model_arg: str) -> tuple[Path, bool]:
+    """Путь к весам: если основной путь не найден (проект скопирован без runs/), берём dist/model/best.pt.
+
+    Возвращает (путь, auto_download) — auto_download=True для коротких имён вроде yolo11n.pt,
+    которые Ultralytics скачивает сам.
+    """
+    model_path = Path(model_arg)
+    default_model = str(ROOT / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt")
+    if not model_path.exists() and model_arg == default_model:
+        fallback = ROOT / "dist" / "model" / "best.pt"
+        if fallback.exists():
+            model_path = fallback
+    auto_download = model_path.name.startswith("yolo") and model_path.suffix == ".pt" and len(model_path.parts) == 1
+    return model_path, auto_download
+
+
 def main() -> int:
     _utf8_stdout()
     args = parse_args()
@@ -371,12 +392,11 @@ def main() -> int:
     import cv2
     import torch
 
-    model_path = Path(args.model)
-    # короткие имена предобученных весов (yolo11n.pt и т.п.) Ultralytics скачает сам
-    auto_download = model_path.name.startswith("yolo") and model_path.suffix == ".pt" and len(model_path.parts) == 1
+    model_path, auto_download = resolve_model_path(args.model)
     if not model_path.exists() and not auto_download:
         print(f"Модель не найдена: {model_path}")
-        print("Обучите модель (scripts/train.py) или укажите --model путь/к/best.pt")
+        print("Обучите модель (scripts/train.py) или укажите --model путь/к/best.pt "
+              "(или положите файл в dist/model/best.pt)")
         return 1
 
     device = args.device
@@ -417,7 +437,8 @@ def main() -> int:
     use_tta = (not is_stream) if args.augment is None else bool(args.augment)
 
     n_est = total_frames or 0
-    est_total, est_s1, est_s2 = estimate_total_seconds(n_est, width, height, use_tta, save_video, use_track, device)
+    est_total, est_s1, est_s2 = estimate_total_seconds(n_est, width, height, use_tta, save_video, use_track, device,
+                                                        imgsz=args.imgsz)
     if is_stream:
         src_disp = args.source
     else:
@@ -435,7 +456,8 @@ def main() -> int:
         dur_txt = f", {total_frames / fps:.1f} с" if total_frames else ""
         print(f"Параметры: {width}x{height}, {fps:.2f} fps, {n_txt}{dur_txt}", flush=True)
     tracker_name = "BoT-SORT" if use_track else "выкл"
-    print(f"Модель   : {model_path.name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | трекер: {tracker_name}", flush=True)
+    print(f"Модель   : {model_path.name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | "
+          f"imgsz: {args.imgsz} | трекер: {tracker_name}", flush=True)
     if not is_stream and n_est:
         stage_note = f"этап 1 (детекция/трекинг) ~{est_s1 / 60:.1f} мин"
         if est_s2 > 0:
@@ -450,7 +472,7 @@ def main() -> int:
 
     try:
         from ultralytics import YOLO
-        model = YOLO(str(args.model))
+        model = YOLO(str(model_path))
     except Exception as e:
         cap.release()
         print(f"Не удалось загрузить модель: {type(e).__name__}: {e}")
@@ -526,7 +548,7 @@ def main() -> int:
                 csv_writer.writerow(r)
             csv_file.flush()
         if writer is not None or args.show:
-            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {Path(args.model).name}")
+            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {model_path.name}")
             if args.show:
                 cv2.imshow("wheels", img)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -690,7 +712,7 @@ def main() -> int:
             limit = processed
             fi = 0
             t_render = time.perf_counter()
-            header = f"det+interp | {Path(args.model).name}"
+            header = f"det+interp | {model_path.name}"
             try:
                 while fi < limit:
                     if not interrupted and should_stop():
@@ -745,7 +767,7 @@ def main() -> int:
         "stream": is_stream,
         "status": "interrupted" if interrupted else "completed",
         "interrupted": interrupted,
-        "model": str(args.model),
+        "model": str(model_path),
         "conf": args.conf, "iou": args.iou, "imgsz": args.imgsz, "augment": use_tta, "device": device,
         "tracking": use_track, "tracker": args.tracker if use_track else None,
         "keep_untracked": args.keep_untracked,

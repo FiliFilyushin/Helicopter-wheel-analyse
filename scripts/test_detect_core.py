@@ -141,6 +141,11 @@ def test_estimate_and_progress() -> None:
           dw.estimate_total_seconds(1000, 1280, 720, True, True)[1], "без TTA этап 1 быстрее")
     check(dw.estimate_total_seconds(1000, 1280, 720, True, True, device="cpu")[0] > 5 * t_full / 4,
           "CPU должен давать заметно большую оценку")
+    # imgsz: 960 ~ (960/640)^2 = 2.25x к этапу 1 относительно 640, этап записи не меняется
+    t640, s1_640, s2_640 = dw.estimate_total_seconds(1000, 1280, 720, True, True, imgsz=640)
+    t960, s1_960, s2_960 = dw.estimate_total_seconds(1000, 1280, 720, True, True, imgsz=960)
+    check(abs(s1_960 / s1_640 - 2.25) < 1e-6, f"imgsz 960 должен давать x2.25 к этапу 1, получено {s1_960 / s1_640:.3f}")
+    check(abs(s2_960 - s2_640) < 1e-9 and t960 > t640, "imgsz не должен влиять на этап записи видео")
     # строка прогресса: процент, остаток, ETA
     line = dw.format_progress(1, 2, 100, 400, 10.0, wheels=2, ms_per_frame=55.0, label="кадр ")
     check("[ 22%]" in line, f"ожидался процент 22 при 100/400 (22.5% от 90), строка: {line}")
@@ -160,9 +165,66 @@ def test_estimate_and_progress() -> None:
     check("осталось ~" not in line5 and "осталось 99%" in line5, f"без ETA, но с процентом остатка: {line5}")
 
 
+def test_launcher_defaults() -> None:
+    """Константы по умолчанию в exe-лаунчере (tools/launcher/Launcher.cs) должны совпадать с detect_wheels.py."""
+    import re
+    launcher = Path(__file__).resolve().parents[1] / "tools" / "launcher" / "Launcher.cs"
+    src = launcher.read_text(encoding="utf-8")
+    consts = dict(re.findall(r"private\s+const\s+\w+\s+(\w+)\s*=\s*([0-9.]+)\s*;", src))
+    old_argv = sys.argv
+    sys.argv = ["detect_wheels.py", "--source", "dummy.mp4"]
+    try:
+        args = dw.parse_args()
+    finally:
+        sys.argv = old_argv
+    pairs = [
+        ("DefConf", args.conf), ("DefIou", args.iou), ("DefImgsz", args.imgsz),
+        ("DefMinTrackFrames", args.min_track_frames), ("DefMinTrackConf", args.min_track_conf),
+        ("DefStrongConf", args.strong_conf), ("DefMaxGap", args.max_gap),
+        ("DefMaxFrames", args.max_frames if args.max_frames is not None else 0),
+    ]
+    for name, py_val in pairs:
+        check(name in consts, f"в Launcher.cs нет константы {name}")
+        check(abs(float(consts[name]) - float(py_val)) < 1e-9,
+              f"Launcher.cs {name}={consts[name]} != detect_wheels.py {py_val}")
+    # лаунчер должен уметь передать каждый из этих ключей, и detect_wheels.py должен их знать
+    py_src = Path(dw.__file__).read_text(encoding="utf-8")
+    for flag in ("--conf", "--iou", "--imgsz", "--min-track-frames", "--min-track-conf", "--strong-conf",
+                 "--max-gap", "--max-frames", "--no-augment", "--no-video"):
+        check(flag in src, f"Launcher.cs не передаёт {flag}")
+        check(flag in py_src, f"detect_wheels.py не знает ключ {flag}")
+
+
+def test_model_fallback() -> None:
+    """Если runs/ нет (проект перенесён), берётся dist/model/best.pt; явный путь не подменяется."""
+    import tempfile
+    root0 = dw.ROOT
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            dw.ROOT = tmp
+            default_model = str(tmp / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt")
+            fallback = tmp / "dist" / "model" / "best.pt"
+            fallback.parent.mkdir(parents=True)
+            fallback.write_bytes(b"x")
+            p, auto = dw.resolve_model_path(default_model)
+            check(p == fallback and not auto, f"без runs/ ожидался fallback dist/model/best.pt, получено {p}")
+            explicit = tmp / "custom.pt"
+            p2, auto2 = dw.resolve_model_path(str(explicit))
+            check(p2 == explicit and not auto2, "явный несуществующий путь не должен подменяться на fallback")
+            p3, auto3 = dw.resolve_model_path("yolo11n.pt")
+            check(p3 == Path("yolo11n.pt") and auto3, "короткое имя yolo*.pt должно означать auto_download")
+    finally:
+        dw.ROOT = root0
+    check((root0 / "dist" / "model" / "best.pt").exists(), "нет dist/model/best.pt (копия весов для переноса)")
+    p, auto = dw.resolve_model_path(str(root0 / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt"))
+    check(p.name == "best.pt" and not auto, "основная модель должна находиться")
+
+
 def main() -> int:
     tests = [test_track_is_valid, test_filter_tracks, test_track_quality_online,
-             test_interpolate_only_kept_tracks, test_estimate_and_progress]
+             test_interpolate_only_kept_tracks, test_estimate_and_progress, test_launcher_defaults,
+             test_model_fallback]
     for t in tests:
         t()
         print(f"  ok  {t.__name__}")

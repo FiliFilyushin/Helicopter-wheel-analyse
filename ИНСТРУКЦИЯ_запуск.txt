@@ -19,6 +19,26 @@
     длительность) и ПРИМЕРНОЕ ВРЕМЯ ВЫПОЛНЕНИЯ ещё до запуска;
   - флажок TTA: включён — точнее на мелких колёсах, но примерно вдвое медленнее;
     снять — быстрее;
+  - группа «Параметры обработки на этот прогон» — можно менять параметры под конкретное видео;
+    по умолчанию стоят рекомендуемые значения (те же, что в detect_wheels.py), и если ничего
+    не менять, скрипт запускается без лишних ключей:
+      conf              порог детекций, 0..1                  по умолчанию 0.05
+      iou               порог NMS, 0..1                       по умолчанию 0.5
+      imgsz             размер входа сети: 320..1280, кратно 32  по умолчанию 640
+                        (960 — лучше на мелких колёсах, ~2.25x медленнее)
+      min-track-frames  минимум кадров в треке                по умолчанию 12 (0 — без фильтра)
+      min-track-conf    минимальная медиана conf трека, 0..1  по умолчанию 0.50
+      strong-conf       «сильный пик» conf трека, 0..1       по умолчанию 0.75
+      max-gap           макс. пропуск для интерполяции, кадров по умолчанию 15 (0 — выкл)
+      max-frames        обработать только первые N кадров     по умолчанию 0 (все)
+      TTA               флажок: вкл по умолчанию              снять — примерно вдвое быстрее
+      «не сохранять размеченное видео»  флажок: выкл по умолчанию (быстрее, только CSV/meta)
+    Подсказка по каждому полю — во всплывающей подсказке при наведении мыши. Дробные числа
+    можно вводить и с точкой, и с запятой. Кнопка «Сбросить к умолчаниям» возвращает все
+    значения по умолчанию. При изменении imgsz / TTA / «без видео» / max-frames примерное
+    время пересчитывается сразу (оценка учитывает imgsz). При запуске в лог пишется строка
+    «Запуск: scripts\detect_wheels.py ...» с фактическими ключами; если поле заполнено
+    неверно (напр. conf=2 или imgsz=900), лаунчер подсветит его и не запустит обработку.
   - кнопка «▶ Запустить обработку» — запускает detect_wheels.py, показывает прогресс-бар
     в процентах (общий: этап 1 — детекция/трекинг 0..90%, этап 2 — запись видео 90..100%),
     строку статуса (кадр, %, сколько осталось, ETA, колёс на кадре, мс/кадр) и весь лог;
@@ -50,7 +70,8 @@ exe — это WinForms-обёртка, сама обработка идёт в 
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4
 
 По умолчанию:
-  - модель: runs\train\yolo11n_640\weights\best.pt;
+  - модель: runs\train\yolo11n_640\weights\best.pt (если этого файла нет — напр., проект
+    перенесён без папки runs\ — автоматически берётся dist\model\best.pt);
   - трекер BoT-SORT с компенсацией движения камеры (configs\botsort_wheels.yaml);
   - фильтр треков (12 кадров / медиана conf 0.50 / пик 0.75 + правило по размеру bbox);
   - TTA (test-time augmentation) включена для файлов.
@@ -138,6 +159,9 @@ exe — это WinForms-обёртка, сама обработка идёт в 
   <имя>_meta.json      — параметры прогона, число треков, время инференса, статус
                          (completed / interrupted), прогресс и т.д.
 
+Папка outputs\<имя_видео>\ — только результат прогона, её можно удалить в любой момент:
+при следующем запуске detect_wheels.py она создастся заново (исходное видео не трогается).
+
 
 6. КАК ПРОВЕРИТЬ
 ----------------
@@ -171,6 +195,12 @@ print('длины треков:', sorted(tr.values(), reverse=True)[:15])
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source 0 --show
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source rtsp://user:pass@192.168.1.10:554/stream1 --no-video
 
+  Остальные параметры (conf, iou, imgsz, фильтр треков, интерполяция) — ключи те же, что
+  в группе параметров лаунчера: --conf 0.05 --iou 0.5 --imgsz 640 --min-track-frames 12
+  --min-track-conf 0.50 --strong-conf 0.75 --max-gap 15.
+  Пример: лучше на мелких колёсах, но медленнее:
+  .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --imgsz 960
+
   # только первые 300 кадров (быстрая проверка)
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --max-frames 300
 
@@ -194,7 +224,12 @@ print('длины треков:', sorted(tr.values(), reverse=True)[:15])
 --------------------------
   .\.venv\Scripts\python.exe scripts\test_detect_core.py
 
-Ожидаемый результат: "detect_core: все тесты пройдены (5)".
+Ожидаемый результат: "detect_core: все тесты пройдены (7)".
+
+Проверка самого exe-лаунчера (без показа окна — логика сборки параметров):
+  $p = Start-Process dist\detect_wheels.exe -ArgumentList '--selftest', "$env:TEMP\launcher_selftest.txt" -Wait -PassThru
+  "код: $($p.ExitCode)"; Get-Content "$env:TEMP\launcher_selftest.txt" -Encoding utf8
+Ожидается код 0 и строки «ok» (умолчания, передача ключей, отклонение неверных значений).
 
 
 10. ЧТО ИСПОЛЬЗОВАНО: ТЕХНОЛОГИИ, БИБЛИОТЕКИ, ИНСТРУМЕНТЫ
@@ -210,8 +245,9 @@ print('длины треков:', sorted(tr.values(), reverse=True)[:15])
   - Ultralytics YOLO 8.4.244 (пакет ultralytics, AGPL-3.0) — фреймворк YOLO:
     обучение, инференс, встроенные трекеры;
   - модель YOLO11n (yolo11n.pt — предобученные веса COCO, дообучение на 1 класс wheel),
-    веса: runs\train\yolo11n_640\weights\best.pt (100 эпох, early stop на 80, best epoch 55;
-    вход 640x640; обучение на 126 размеченных кадрах / 339 bbox из 17 роликов);
+    веса: runs\train\yolo11n_640\weights\best.pt (100 эпох, early stop на 92, best epoch 67;
+    вход 640x640; обучение на 536 размеченных кадрах / 1569 bbox из 26 роликов;
+    test mAP50 0.813, mAP50-95 0.520);
   - TTA (test-time augmentation) — встроенная опция augment=True Ultralytics;
   - трекер BoT-SORT — встроенный трекер Ultralytics (configs\botsort_wheels.yaml),
     с компенсацией движения камеры (GMC, метод sparseOptFlow — оптический поток OpenCV);
@@ -234,7 +270,9 @@ Exe-лаунчер:
   - dist\detect_wheels.exe — Windows Forms-приложение на C# (.NET Framework 4.x,
     компилятор csc.exe, встроенный в Windows 10/11; исходник tools\launcher\Launcher.cs,
     сборка scripts\build_launcher.py). PyInstaller не используется: exe — только GUI-обёртка,
-    которая вызывает .venv\Scripts\python.exe scripts\detect_wheels.py и читает его вывод.
+    которая вызывает .venv\Scripts\python.exe scripts\detect_wheels.py и читает его вывод;
+    параметры обработки на прогон (conf, iou, imgsz, фильтр треков, интерполяция, max-frames,
+    TTA, без видео) передаются detect_wheels.py флагами только если отличаются от умолчаний.
 
 Подготовка данных и разметка (вспомогательные инструменты):
   - собственный аннотатор scripts\annotate.py (OpenCV GUI): клавиши D/A/V/B/Пробел/Q,
@@ -251,9 +289,72 @@ Exe-лаунчер:
   - requests 2.34.2, tqdm 4.70.2, psutil 7.2.2 — вспомогательные зависимости.
 
 Данные:
-  - data\videos.csv — таблица роликов (id, источник, вертолёт, ракурс, условия, сплит);
+  - data\videos.csv — таблица роликов (id, источник, вертолёт, ракурс, условия, сплит):
+    27 роликов (train 20 / val 3 / test 4);
   - data\labels\ — разметка в формате YOLO (txt на кадр: класс + cx cy w h в долях кадра),
-    126 кадров / 339 bbox в 17 роликах; сплит по видео: train 74 кадра / 11 роликов,
-    val 23 / 3, test 29 / 3 (data\dataset\split_info.json);
+    536 кадров / 1569 bbox в 26 роликах; сплит по видео: train 377 кадров / 19 роликов,
+    val 82 / 3, test 77 / 3 (data\dataset\split_info.json);
   - data\raw_videos\ — исходные видео; data\rejected\ — исключённые ролики
     (не про вертолёты: самолёты, истребитель).
+
+
+11. ЗАПУСК НА ДРУГОМ КОМПЬЮТЕРЕ (WINDOWS)
+-----------------------------------------
+Коротко: да, откроется и заработает на другом ПК с Windows 10/11, но переносить нужно
+НЕ ОДИН exe, а папку проекта (или клонировать репозиторий) и один раз создать окружение Python.
+
+Почему не только exe:
+  - dist\detect_wheels.exe — это WinForms-обёртка (~35 КБ, .NET Framework 4.x, встроен
+    в Windows 10/11). Сама по себе она ничего не считает: ищет рядом папку scripts\detect_wheels.py
+    и запускает .venv\Scripts\python.exe scripts\detect_wheels.py. Если положить один exe
+    на другой ПК, он покажет «Не найдена папка проекта (scripts\detect_wheels.py)».
+  - Поэтому рядом нужны scripts\, configs\, dist\ (exe и dist\model\best.pt), .venv и видео.
+
+Что переносить:
+  - обязательно: scripts\, configs\, dist\ (в т.ч. dist\model\best.pt), requirements.txt,
+    README.md, ИНСТРУКЦИЯ_запуск.txt;
+  - модель: dist\model\best.pt — копия runs\train\yolo11n_640\weights\best.pt (лежит в
+    репозитории); если runs\ скопирован, detect_wheels.py возьмёт веса оттуда, а если нет —
+    автоматически dist\model\best.pt;
+  - по желанию: data\raw_videos\ (свои видео), data\labels\, data\videos.csv, tools\, docs\;
+  - НЕ переносить: .venv\ (виртуальное окружение привязано к пути базового Python и к этому
+    ПК — на новом ПК его создают заново), outputs\ и runs\ (большие, результаты пересоздаются
+    повторным запуском; outputs\ можно просто удалить).
+  Проще всего: скопировать папку проекта целиком, кроме .venv\ (и при желании outputs\),
+  или git clone репозитория.
+
+Шаги на новом ПК (один раз):
+  1) Установите Python 3.13.x (64-bit) с python.org, при установке отметьте
+     «Add python.exe to PATH». Проверка в PowerShell:
+       python --version        (или py -3.13 --version)
+  2) Скопируйте/клонируйте папку проекта на новый ПК и откройте PowerShell в ней.
+  3) Создайте окружение и установите зависимости (нужен интернет, ~2.5–3 ГБ):
+       python -m venv .venv
+       .\.venv\Scripts\python.exe -m pip install --upgrade pip
+       .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+     В requirements.txt указаны точные версии; torch 2.7.1+cu118 берётся с
+     https://download.pytorch.org/whl/cu118 (--extra-index-url уже прописан в файле).
+  4) Проверьте окружение:
+       .\.venv\Scripts\python.exe scripts\check_env.py
+     Ожидается «CUDA: доступна» и строка «Бенч: YOLO predict ... ~17 мс/кадр», если на ПК
+     есть NVIDIA GPU. Если GPU нет — будет «CUDA: НЕДОСТУПНА», detect_wheels.py сам
+     переключится на CPU (device: cpu), но это в 10+ раз медленнее: 76-секундный ролик 1080p —
+     десятки минут; для CPU лучше снять TTA и оставить imgsz 640.
+  5) Запуск: dist\detect_wheels.exe (двойной клик) или командой из раздела 2.
+
+Если на другом ПК нет NVIDIA GPU:
+  - сборка torch cu118 из requirements.txt работает и на CPU (просто медленно), устройство
+    выбирается автоматически (device: cpu), вручную можно указать --device cpu;
+  - при желании можно поставить CPU-сборку torch (меньше размер, не тянет CUDA-библиотеки):
+      .\.venv\Scripts\python.exe -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+    остальные пакеты — из requirements.txt (строки torch/torchvision тогда можно пропустить).
+
+Требования к ПК:
+  - Windows 10/11 64-bit; .NET Framework 4.x — уже в системе (нужен только для exe-лаунчера;
+    из командной строки можно запускать и без него);
+  - Python 3.13.x 64-bit (ставится шагом 1);
+  - для GPU-режима: NVIDIA GPU + драйвер (CUDA 11.8+; на GTX 970 / sm_52 проверено),
+    ~4 ГБ видеопамяти достаточно для инференса YOLO11n;
+  - ~5 ГБ свободного места под .venv (torch cu118 ~2.5 ГБ) + место под outputs\.
+  - Без установки Python вообще не заработает: exe — только обёртка (упаковка в один
+    самораспаковывающийся файл с torch/Python не делалась).

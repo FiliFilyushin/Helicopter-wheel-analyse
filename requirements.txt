@@ -1,0 +1,19 @@
+# Зависимости для запуска detect_wheels.py и обучения (Python 3.13, 64-bit, Windows).
+# Установка на новом ПК (после "python -m venv .venv"):
+#   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# torch ставится из индекса CUDA 11.8 (сборка работает и на GPU, и на CPU).
+--extra-index-url https://download.pytorch.org/whl/cu118
+
+torch==2.7.1+cu118
+torchvision==0.22.1+cu118
+ultralytics==8.4.244
+opencv-python==5.1.0.95
+numpy==2.5.5
+pillow==13.0.0
+lap==0.5.14
+psutil==7.2.2
+requests==2.34.2
+tqdm==4.70.2
+
+# Для вспомогательных скриптов отбора роликов (screen_videos.py / CLIP), для detect_wheels.py не нужен:
+# clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40

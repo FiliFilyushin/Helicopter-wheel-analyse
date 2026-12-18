@@ -15,6 +15,7 @@ data/inference/
 outputs/
 runs/
 *.pt
+!dist/model/best.pt
 *.onnx
 *.engine
 *.mp4
