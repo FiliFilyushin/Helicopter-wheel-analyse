@@ -37,6 +37,8 @@ def main() -> int:
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--out", default=str(ROOT / "data" / "world_helicopter.csv"))
     ap.add_argument("--limit-per-video", type=int, default=25, help="сколько лучших кадров на ролик записать в отчёт")
+    ap.add_argument("--videos", nargs="*", default=None,
+                    help="обрабатывать только эти video_id (по умолчанию — все папки в data/frames)")
     args = ap.parse_args()
 
     import cv2
@@ -47,7 +49,11 @@ def main() -> int:
     frames_root = Path(args.frames_dir)
 
     rows = []
-    for vdir in sorted(p for p in frames_root.iterdir() if p.is_dir()):
+    vdirs = sorted(p for p in frames_root.iterdir() if p.is_dir())
+    if args.videos:
+        wanted = {v[:12] if len(v) > 12 else v for v in args.videos}
+        vdirs = [d for d in vdirs if d.name in args.videos or d.name[:12] in wanted]
+    for vdir in vdirs:
         imgs = sorted(p for p in vdir.iterdir() if p.suffix.lower() in IMG_EXTS)
         if not imgs:
             continue
@@ -78,11 +84,20 @@ def main() -> int:
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    merged = []
+    processed = {d.name for d in vdirs}
+    if args.videos and out.exists():
+        with out.open(encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("video_id") not in processed:
+                    merged.append(r)
+    merged.extend(rows)
+    merged.sort(key=lambda r: (r.get("video_id", ""), -float(r.get("frac_height") or 0.0)))
     with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["video_id", "frame", "frac_height", "frac_width", "conf"])
         w.writeheader()
-        w.writerows(rows)
-    print(f"\nСохранено: {out} ({len(rows)} кадров)")
+        w.writerows(merged)
+    print(f"\nСохранено: {out} ({len(rows)} новых кадров, всего в файле {len(merged)})")
     return 0
 
 

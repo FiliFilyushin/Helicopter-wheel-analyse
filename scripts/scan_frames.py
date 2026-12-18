@@ -49,6 +49,8 @@ def parse_args():
     ap.add_argument("--only-unlabeled", action=argparse.BooleanOptionalAction, default=True,
                     help="пропускать кадры, у которых уже есть финальная метка в data/labels")
     ap.add_argument("--limit-frames", type=int, default=0, help="для отладки: обработать не больше N кадров")
+    ap.add_argument("--videos", nargs="*", default=None,
+                    help="сканировать только эти video_id (по умолчанию — все папки в data/frames)")
     return ap.parse_args()
 
 
@@ -73,6 +75,9 @@ def main() -> int:
     # список кадров + time_sec из frames.csv (если есть)
     items: list[tuple[str, str, float, Path]] = []
     vids = sorted(p.name for p in frames_root.iterdir() if p.is_dir())
+    if args.videos:
+        wanted = {v[:12] if len(v) > 12 else v for v in args.videos}
+        vids = [v for v in vids if v in args.videos or v[:12] in wanted]
     for vid in vids:
         vdir = frames_root / vid
         times: dict[str, float] = {}
@@ -105,46 +110,59 @@ def main() -> int:
     t0 = time.perf_counter()
     n_with = 0
     n_det = 0
+    new_rows: list[dict] = []
+    for k, (vid, stem, tsec, p) in enumerate(items, 1):
+        img = imread_unicode(p)
+        if img is None:
+            continue
+        h, ww = img.shape[:2]
+        res = model.predict(img, conf=args.conf, iou=args.iou, imgsz=args.imgsz, augment=args.augment,
+                            device=device, verbose=False)[0]
+        confs: list[float] = []
+        sides: list[float] = []
+        if res.boxes is not None and len(res.boxes):
+            xyxy = res.boxes.xyxy.cpu().numpy()
+            cf = res.boxes.conf.cpu().numpy()
+            for (x1, y1, x2, y2), c in zip(xyxy, cf):
+                confs.append(float(c))
+                sides.append(max(float(x2) - float(x1), float(y2) - float(y1)))
+        max_conf = max(confs) if confs else 0.0
+        if confs:
+            best = max(range(len(confs)), key=lambda i: confs[i])
+            max_side_frac = sides[best] / h if h else 0.0
+            n_with += 1
+            n_det += len(confs)
+        else:
+            max_side_frac = 0.0
+        new_rows.append({
+            "video_id": vid, "split": splits.get(vid, ""), "frame": stem, "time_sec": round(tsec, 2),
+            "n_det": len(confs),
+            "n_015": sum(1 for c in confs if c >= 0.15),
+            "n_030": sum(1 for c in confs if c >= 0.30),
+            "max_conf": round(max_conf, 4),
+            "max_side_frac": round(max_side_frac, 4),
+        })
+        if k % 100 == 0 or k == len(items):
+            el = time.perf_counter() - t0
+            print(f"  [{k}/{len(items)}] {k / len(items) * 100:3.0f}% | прошло {el:.0f} с | "
+                  f"кадров с детекциями: {n_with} | боксов: {n_det}", flush=True)
+
+    # при сканировании подмножества роликов (--videos) сохраняем строки остальных роликов
+    merged: list[dict] = []
+    scanned_vids = {r["video_id"] for r in new_rows}
+    if args.videos and out_path.exists():
+        with out_path.open(encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("video_id") not in scanned_vids:
+                    merged.append(r)
+    merged.extend(new_rows)
+    merged.sort(key=lambda r: (r.get("video_id", ""), r.get("frame", "")))
     with out_path.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        for k, (vid, stem, tsec, p) in enumerate(items, 1):
-            img = imread_unicode(p)
-            if img is None:
-                continue
-            h, ww = img.shape[:2]
-            res = model.predict(img, conf=args.conf, iou=args.iou, imgsz=args.imgsz, augment=args.augment,
-                                device=device, verbose=False)[0]
-            confs: list[float] = []
-            sides: list[float] = []
-            if res.boxes is not None and len(res.boxes):
-                xyxy = res.boxes.xyxy.cpu().numpy()
-                cf = res.boxes.conf.cpu().numpy()
-                for (x1, y1, x2, y2), c in zip(xyxy, cf):
-                    confs.append(float(c))
-                    sides.append(max(float(x2) - float(x1), float(y2) - float(y1)))
-            max_conf = max(confs) if confs else 0.0
-            if confs:
-                best = max(range(len(confs)), key=lambda i: confs[i])
-                max_side_frac = sides[best] / h if h else 0.0
-                n_with += 1
-                n_det += len(confs)
-            else:
-                max_side_frac = 0.0
-            w.writerow({
-                "video_id": vid, "split": splits.get(vid, ""), "frame": stem, "time_sec": round(tsec, 2),
-                "n_det": len(confs),
-                "n_015": sum(1 for c in confs if c >= 0.15),
-                "n_030": sum(1 for c in confs if c >= 0.30),
-                "max_conf": round(max_conf, 4),
-                "max_side_frac": round(max_side_frac, 4),
-            })
-            if k % 100 == 0 or k == len(items):
-                el = time.perf_counter() - t0
-                print(f"  [{k}/{len(items)}] {k / len(items) * 100:3.0f}% | прошло {el:.0f} с | "
-                      f"кадров с детекциями: {n_with} | боксов: {n_det}", flush=True)
-
-    print(f"Готово: {out_path} ({len(items)} кадров, с детекциями {n_with}, боксов {n_det})")
+        w.writerows(merged)
+    print(f"Готово: {out_path} ({len(items)} кадров, с детекциями {n_with}, боксов {n_det}; "
+          f"строк в файле {len(merged)})")
     return 0
 
 

@@ -65,6 +65,8 @@ def parse_args():
     ap.add_argument("--max-per-video-train", type=int, default=18)
     ap.add_argument("--max-per-video-eval", type=int, default=10)
     ap.add_argument("--min-per-video", type=int, default=3)
+    ap.add_argument("--videos", nargs="*", default=None,
+                    help="учитывать только эти video_id (напр., только новые ролики батча 3)")
     ap.add_argument("--dry-run", action="store_true")
     return ap.parse_args()
 
@@ -114,10 +116,21 @@ def main() -> int:
 
     # --- скан модели ---
     cands_by_video: dict[str, list[dict]] = defaultdict(list)
+    share_note = ""
+    if args.videos:
+        wanted = set()
+        all_ids = list(videos)
+        for v in args.videos:
+            match = [x for x in all_ids if x == v or x.startswith(v)]
+            wanted.update(match or [v])
+        videos = {v: r for v, r in videos.items() if v in wanted}
+        share_note = f" | только ролики: {len(videos)}"
     n_scan = 0
     n_excl = 0
     with open(scan_path, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
+            if r["video_id"] not in videos:
+                continue
             key = f"{r['video_id']}/{r['frame']}"
             if (labels_root / r["video_id"] / f"{r['frame']}.txt").exists():
                 continue
@@ -158,6 +171,8 @@ def main() -> int:
 
     out_rows: list[dict] = []
     for split, target in split_target.items():
+        if target <= 0:
+            continue  # сплит не участвует (напр., доли 1/0/0 для новых роликов train)
         vids = [v for v in videos if splits_of[v] == split]
         if not vids:
             continue

@@ -30,7 +30,8 @@ docs/
   label_studio_labeling_config.xml  шаблон проекта Label Studio (если размечать там)
 scripts/
   check_env.py         проверка окружения/CUDA и бенчмарк YOLO
-  search_rutube.py     поиск роликов-кандидатов через API Rutube (YouTube недоступен)
+  search_rutube.py     поиск роликов-кандидатов через API Rutube (+ погодные запросы: снег/дождь/туман/ночь/шторм)
+  search_youtube.py    поиск кандидатов на YouTube через tools/yt-dlp.exe (нужен VPN; скачивание упирается в bot-check)
   register_videos.py   регистрация скачанных видео в data/videos.csv + авто-сплит
   split_videos.py      пересчёт сплита train/val/test по видео (по длительности)
   preview_videos.py    контактные листы (превью) роликов -> outputs/previews
@@ -38,7 +39,7 @@ scripts/
   screen_world.py      YOLO-World: насколько крупный вертолёт в кадре
   make_pilot_list.py   пилотный список кадров data/pilot_frames.txt
   scan_frames.py       скан неразмеченных кадров моделью -> data/frame_scan.csv
-  select_extra_frames.py  отбор кадров батча 2 по скану и YOLO-World -> data/extra_frames.txt
+  select_extra_frames.py  отбор кадров батча 2/3 по скану и YOLO-World -> data/extra_frames.txt (--videos/--out для батча 3)
   predraft_labels.py   черновики меток неразмеченных кадров моделью -> data/draft_labels
   add_video.py         добавить видео в videos.csv (авто-параметры)
   extract_frames.py    нарезка кадров для разметки
@@ -72,12 +73,16 @@ ultralytics 8.4.244, opencv 5.1). В проекте `.venv` — симлинк (
 
 ### Текущее состояние (что уже сделано)
 
-- 20 видео посадок на палубу скачано в `data/raw_videos/` (Rutube), зарегистрированы в `data/videos.csv`,
+- 19 видео посадок на палубу скачано в `data/raw_videos/` (Rutube), зарегистрированы в `data/videos.csv`,
   сплит по видео (`scripts/split_videos.py`): train ~68% / val ~16% / test ~16% по длительности.
   Ролики не про вертолёты исключены и перемещены в `data/rejected/`: `09c05a74…` (самолёты на авианосце),
   `243cba10…` («посадка на палубу» — по CLIP-проверке кадров это истребитель, 10 размеченных кадров удалены).
   В сплите остаётся 19 роликов (train 12 / val 3 / test 4), размеченные кадры есть в 17 из них.
-- Кадры нарезаны с частотой 1 кадр/с -> `data/frames/<video_id>/` (3343 кадра).
+- Позже добавлены ещё 8 роликов с другими условиями/типами (все в train, см. «Батч 3»): шторм/плохая погода
+  (Lynx, Sea King/AW и др.), снег (Ми-8, AW109), ночь (AW109), низкое разрешение. Всего 27 роликов
+  (train 20 / val 3 / test 4), 4243 кадра 1 fps; условия: clear 15, rough_sea 9, snow 2, bad_weather 1;
+  освещение: day 24, overcast 2, night 1; ракурс: deck 24, other 3.
+- Кадры нарезаны с частотой 1 кадр/с -> `data/frames/<video_id>/` (4243 кадра).
 - Превью роликов: `outputs/previews/<video_id>.jpg` (сетка 9 кадров с таймкодами).
 - Предфильтр `data/screening.csv` (COCO) и `data/world_helicopter.csv` (YOLO-World, где вертолёт крупный).
 - Пилотный список на разметку: `data/pilot_frames.txt` (175 кадров, ~10 на ролик, 19 роликов).
@@ -175,6 +180,43 @@ ultralytics 8.4.244, opencv 5.1). В проекте `.venv` — симлинк (
   списка, 17 — из `d9257bbf…` и 12 — из `6b3162012dc5…` (ролики, где до этого не было ни одной метки);
 - черновики: 195 кадров / 967 bbox; 5 «сложных» кадров остались без детекций (размечать вручную или пропустить);
 - аннотатор с `--list` открывает только кадры из списка (ролики по очереди); черновики — в статусе `DRAFT (model)`.
+
+### Батч 3: погодные ролики (шторм/снег/ночь/другая техника, Rutube)
+
+Коротко, что получилось: YouTube с VPN через `tools/yt-dlp.exe` **ищет** (`scripts/search_youtube.py` →
+`data/youtube_candidates.csv`, 190 кандидатов, 55 погодных), но **не отдаёт скачивание**: на любой ролик
+«Sign in to confirm you're not a bot» для всех `player_client` (tv, ios, android_vr, web_embedded, mweb, …),
+ cookies из Chrome/браузера не помогли. Скачан с YouTube 0 роликов; список кандидатов сохранён на будущее.
+
+Вместо этого поиск по погодным запросам сделан на Rutube (`scripts/search_rutube.py`, запросы: снег, дождь,
+туман, ночь, шторм, плохая погода, брызги) → `data/candidates_weather.csv`, `data/candidates_weather2.csv`.
+Из них скачаны и зарегистрированы 8 роликов (`data/videos.csv`, все split=train, нарезка 1 fps — 1047 кадров,
+превью — `outputs/previews_weather/<video_id>.jpg`):
+
+| video_id | тип | условия | свет | длит. | разрешение | что в ролике |
+|---|---|---|---|---|---|---|
+| `010eab69…` | Ка-27 | clear | day | 175 с | 1280×720 | Ка-27ПС, посадка на палубу патрульного корабля |
+| `3ffdf894…` | Lynx | rough_sea | day | 145 с | 656×368 | посадка Lynx Mk.90B в шторм на палубу |
+| `8f5b9025…` | — | rough_sea | day | 53 с | 480×480 | палубный вертолёт в шторм (квадратное видео) |
+| `8f8beeee…` | — | bad_weather | overcast | 145 с | 426×240 | посадка вертолёта на корабль в плохую погоду |
+| `f3b81977…` | — | rough_sea | day | 129 с | 640×360 | посадка на корабль в сильный шторм |
+| `0e72980c…` | — | clear | overcast | 216 с | 320×240 | высадка лоцмана на палубу (очень мелкий кадр) |
+| `ca1feb29…` | Ми-8 | snow | day | 129 с | 1280×720 | Ми-8МТВ-1, посадка в снег в Кремле (не палуба) |
+| `2c15541d…` | AW109 | snow | night | 52 с | 1280×720 | AW109, ночная посадка в снег (не палуба) |
+
+Далее: `scan_frames.py --videos <8 id>` (1047 неразмеченных кадров, детекции на 945, 5687 bbox; при
+`--videos` строки остальных роликов в `data/frame_scan.csv` сохраняются), `screen_world.py --videos <8 id>`
+(тоже с сохранением остальных строк) → `select_extra_frames.py --videos <8 id> --total 100 --train-share 1
+--val-share 0 --test-share 0 --max-per-video-train 14 --out data/extra_frames_yt.txt` → 100 кадров
+(по роликам: 14/14/9/16/7/14/13/13), `predraft_labels.py --list data/extra_frames_yt.txt` → 98 кадров
+с черновиками / 493 bbox (2 «сложных» кадра без детекций):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\annotate.py --all --list data\extra_frames_yt.txt
+```
+
+Список батча 2 (`data/extra_frames.txt`) не перезаписан — он отдельный. `--videos` принимает id роликов
+(полные или первые 8–12 символов).
 
 ### Следующий шаг: пилотная разметка (нужны ваши глаза)
 
