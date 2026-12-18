@@ -10,7 +10,10 @@
      крупные bbox — элементы кабины, ящики — требуют более высокой медианной уверенности);
   4) сглаживает центр каждого колеса (фильтр One-Euro);
   5) для файлов дополнительно интерполирует короткие пропуски (окклюзия, размытие);
-  6) сохраняет размеченное видео, CSV с координатами центров и meta.json.
+  6) печатает прогресс в процентах (сколько осталось, ETA) и в самом начале — какое видео
+     обрабатывается и оценку времени; по Ctrl+C (или файлу --stop-file) прерывается аккуратно,
+     сохраняя частичные результаты (CSV, meta со status=interrupted, частичное видео);
+  7) сохраняет размеченное видео, CSV с координатами центров и meta.json.
 
 Примеры:
     # офлайн-видео (настройки фильтра по умолчанию)
@@ -220,6 +223,72 @@ def filter_tracks(rows: list[dict], min_frames: int, min_conf: float, strong_con
     return kept, len(rows) - len(kept), len(confs) - len(keep)
 
 
+def _fmt_time(sec: float) -> str:
+    """Секунды -> 'м:сс' (например, 125 -> '2:05')."""
+    sec = max(0, int(round(float(sec))))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def estimate_ms_per_frame(width: int, height: int, use_tta: bool, use_track: bool = True) -> float:
+    """Грубая оценка времени на кадр (мс): калибровка по GTX 970 (720p ~56 мс, 1080p ~65 мс с TTA)."""
+    mp = (width * height) / 1e6 if (width > 0 and height > 0) else 0.92
+    mp = max(0.1, mp)
+    per_frame = (49.5 + 7.3 * mp) if use_tta else (24.0 + 5.5 * mp)
+    if not use_track:
+        per_frame *= 0.85
+    return per_frame
+
+
+def estimate_render_ms_per_frame(width: int, height: int) -> float:
+    """Оценка времени записи размеченного видео на кадр (мс) — второй проход."""
+    mp = (width * height) / 1e6 if (width > 0 and height > 0) else 0.92
+    return 4.0 + 3.0 * max(0.1, mp)
+
+
+def estimate_total_seconds(frames: int, width: int, height: int, use_tta: bool, save_video: bool,
+                           use_track: bool = True, device: str = "0") -> tuple[float, float, float]:
+    """Оценка (всего, этап 1, этап 2) в секундах. device='cpu' — грубый множитель ×10."""
+    frames = max(0, int(frames))
+    s1 = frames * estimate_ms_per_frame(width, height, use_tta, use_track) / 1000.0
+    s2 = frames * estimate_render_ms_per_frame(width, height) / 1000.0 if save_video else 0.0
+    factor = 10.0 if str(device).strip().lower() == "cpu" else 1.0
+    total = (s1 + s2) * factor + 3.0  # + загрузка модели/прогрев
+    return total, s1 * factor, s2 * factor
+
+
+def format_progress(stage: int, stages: int, done: int, total: int | None, elapsed: float,
+                    wheels: int | None = None, ms_per_frame: float | None = None,
+                    label: str = "", eta: bool = True) -> str:
+    """Строка прогресса обработки видео (этап 1 — детекция/трекинг, этап 2 — запись видео).
+
+    Проценты общие: этап 1 занимает 0..90%, этап 2 — 90..100% (запись быстрее детекции).
+    В строке: сколько сделано, сколько процентов осталось, сколько прошло и оценка ETA.
+    """
+    if total and total > 0:
+        frac = min(1.0, max(0.0, done / total))
+        stage_pct = frac * 100.0
+        if stages > 1:
+            overall = stage_pct * 0.9 if stage == 1 else 90.0 + stage_pct * 0.1
+        else:
+            overall = stage_pct
+        remaining = max(0.0, 100.0 - overall)
+        parts = [f"  [этап {stage}/{stages}] [{overall:3.0f}%] {label}{done}/{total}",
+                 f"осталось {remaining:2.0f}%", f"прошло {_fmt_time(elapsed)}"]
+        if eta and done > 0:
+            parts.append(f"осталось ~{_fmt_time(elapsed / done * (total - done))}")
+        if wheels is not None:
+            parts.append(f"колёс: {wheels}")
+        if ms_per_frame is not None:
+            parts.append(f"{ms_per_frame:.1f} мс/кадр")
+        return " | ".join(parts)
+    parts = [f"  [этап {stage}/{stages}] {label}{done}", f"прошло {_fmt_time(elapsed)}"]
+    if wheels is not None:
+        parts.append(f"колёс: {wheels}")
+    if ms_per_frame is not None:
+        parts.append(f"{ms_per_frame:.1f} мс/кадр")
+    return " | ".join(parts)
+
+
 def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str):
     img = frame.copy()
     for r in drows:
@@ -287,6 +356,11 @@ def parse_args():
     ap.add_argument("--no-csv", action="store_true", help="не сохранять CSV")
     ap.add_argument("--show", action="store_true", help="показывать окно (q — выход)")
     ap.add_argument("--max-frames", type=int, default=None)
+    ap.add_argument("--stop-file", default="",
+                    help="файл-флаг для аккурного прерывания: как только он появился, обработка "
+                         "останавливается и сохраняет частичные результаты (используется exe-лаунчером)")
+    ap.add_argument("--estimate-only", action="store_true",
+                    help="только показать параметры видео и оценку времени обработки и выйти (без обработки)")
     return ap.parse_args()
 
 
@@ -309,13 +383,6 @@ def main() -> int:
     if device == "":
         device = "0" if torch.cuda.is_available() else "cpu"
 
-    try:
-        from ultralytics import YOLO
-        model = YOLO(str(args.model))
-    except Exception as e:
-        print(f"Не удалось загрузить модель: {type(e).__name__}: {e}")
-        return 1
-
     is_stream = args.source.isdigit() or args.source.lower().startswith(STREAM_PREFIXES)
     cap_src = int(args.source) if args.source.isdigit() else args.source
     cap = cv2.VideoCapture(cap_src)
@@ -330,13 +397,13 @@ def main() -> int:
         fps = 25.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-
-    stem = "stream" if is_stream else Path(args.source).stem
-    out_dir = Path(args.out_dir) if is_stream else Path(args.out_dir) / stem
-    out_dir.mkdir(parents=True, exist_ok=True)
-    video_path = out_dir / f"{stem}_annotated.mp4"
-    csv_path = out_dir / f"{stem}_tracks.csv"
-    meta_path = out_dir / f"{stem}_meta.json"
+    total_frames = None
+    if not is_stream:
+        fc = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if fc > 0:
+            total_frames = fc
+        if args.max_frames:
+            total_frames = min(total_frames, args.max_frames) if total_frames else args.max_frames
 
     save_video = (not args.no_video) and ((not is_stream) or args.show)
     if args.no_video:
@@ -348,6 +415,62 @@ def main() -> int:
     max_gap = 0 if is_stream else args.max_gap
     # TTA: по умолчанию для файлов (качество важнее скорости), для потока — выключено
     use_tta = (not is_stream) if args.augment is None else bool(args.augment)
+
+    n_est = total_frames or 0
+    est_total, est_s1, est_s2 = estimate_total_seconds(n_est, width, height, use_tta, save_video, use_track, device)
+    if is_stream:
+        src_disp = args.source
+    else:
+        src_disp = str(Path(args.source).resolve()) if Path(args.source).exists() else args.source
+
+    # ---- Заголовок: какое видео обрабатывается + оценка времени (один раз, в самом начале) ----
+    print("=" * 72, flush=True)
+    if is_stream:
+        print(f"Источник : {args.source} (поток / камера)", flush=True)
+        if width and height:
+            print(f"Кадр     : {width}x{height}, {fps:.2f} fps", flush=True)
+    else:
+        print(f"Видео    : {src_disp}", flush=True)
+        n_txt = f"{total_frames} кадров" if total_frames else "число кадров неизвестно"
+        dur_txt = f", {total_frames / fps:.1f} с" if total_frames else ""
+        print(f"Параметры: {width}x{height}, {fps:.2f} fps, {n_txt}{dur_txt}", flush=True)
+    tracker_name = "BoT-SORT" if use_track else "выкл"
+    print(f"Модель   : {model_path.name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | трекер: {tracker_name}", flush=True)
+    if not is_stream and n_est:
+        stage_note = f"этап 1 (детекция/трекинг) ~{est_s1 / 60:.1f} мин"
+        if est_s2 > 0:
+            stage_note += f", этап 2 (запись видео) ~{est_s2 / 60:.1f} мин"
+        cpu_note = " [CPU: оценка очень грубая]" if str(device).strip().lower() == "cpu" else ""
+        print(f"Оценка   : ~{est_total / 60:.1f} мин ({_fmt_time(est_total)}) — {stage_note}{cpu_note}", flush=True)
+    print("=" * 72, flush=True)
+
+    if args.estimate_only:
+        cap.release()
+        return 0
+
+    try:
+        from ultralytics import YOLO
+        model = YOLO(str(args.model))
+    except Exception as e:
+        cap.release()
+        print(f"Не удалось загрузить модель: {type(e).__name__}: {e}")
+        return 1
+
+    stem = "stream" if is_stream else Path(args.source).stem
+    out_dir = Path(args.out_dir) if is_stream else Path(args.out_dir) / stem
+    out_dir.mkdir(parents=True, exist_ok=True)
+    video_path = out_dir / f"{stem}_annotated.mp4"
+    csv_path = out_dir / f"{stem}_tracks.csv"
+    meta_path = out_dir / f"{stem}_meta.json"
+    stop_file = Path(args.stop_file) if args.stop_file else None
+    if stop_file is not None and stop_file.exists():
+        try:
+            stop_file.unlink()
+        except OSError:
+            pass
+
+    def should_stop() -> bool:
+        return stop_file is not None and stop_file.exists()
 
     writer = None
     if save_video and width > 0 and height > 0:
@@ -372,20 +495,25 @@ def main() -> int:
                            args.large_box_frac, args.large_box_conf, args.mid_box_frac, args.mid_box_conf)
     pending: deque = deque()         # буфер кадров потока, пока трек не подтверждён
     stream_stop = False
+    interrupted = False
     untracked_dropped = 0
     dropped_rows = 0
     dropped_tracks = 0
+    video_written = None
+    video_frames_written = 0
+    stream_video_frames = 0
 
     frame_idx = 0
     processed = 0
     detected_frames = 0
     total_dets = 0
     infer_time = 0.0
+    last_progress_frame = -1
     tracks_seen: set[int] = set()
     t_start = time.perf_counter()
 
     def emit_stream(img_frame, fi: int, ts: float, dets: list[dict]) -> None:
-        nonlocal total_dets, detected_frames, stream_stop
+        nonlocal total_dets, detected_frames, stream_stop, stream_video_frames
         kept = [r for r in dets if quality.confirmed(int(r["wheel_id"]))]
         if kept:
             detected_frames += 1
@@ -405,9 +533,15 @@ def main() -> int:
                     stream_stop = True
             if writer is not None:
                 writer.write(img)
+                stream_video_frames += 1
 
+    print("Старт: этап 1 — детекция и трекинг…", flush=True)
     try:
         while True:
+            if should_stop():
+                interrupted = True
+                print("\n[!] Остановка по запросу: сохраняю частичные результаты…", flush=True)
+                break
             ok, frame = cap.read()
             if not ok:
                 break
@@ -470,21 +604,48 @@ def main() -> int:
 
             processed += 1
             frame_idx += 1
+            if frame_idx == 1 or frame_idx % 100 == 0:
+                elapsed_now = time.perf_counter() - t_start
+                if is_stream:
+                    print(f"  [поток] кадр {frame_idx} | прошло {_fmt_time(elapsed_now)} | колёс на кадре: {len(drows)} | "
+                          f"{infer_time / processed * 1000:.1f} мс/кадр", flush=True)
+                else:
+                    stages = 2 if writer is not None else 1
+                    last_progress_frame = processed
+                    if frame_idx == 1:
+                        # первый кадр: ETA ещё врёт (прогрев CUDA), поэтому без неё и без мс/кадр
+                        print(format_progress(1, stages, processed, total_frames, elapsed_now, wheels=len(drows),
+                                              label="кадр ", eta=False), flush=True)
+                    else:
+                        print(format_progress(1, stages, processed, total_frames, elapsed_now, wheels=len(drows),
+                                              ms_per_frame=infer_time / processed * 1000, label="кадр "), flush=True)
             if stream_stop or (args.max_frames and processed >= args.max_frames):
                 break
-            if frame_idx % 200 == 0:
-                print(f"  кадр {frame_idx}: найдено колёс {len(drows)}, среднее время инференса {infer_time / processed * 1000:.1f} мс")
 
         if is_stream:
-            while pending and not stream_stop:
+            while pending and not stream_stop and not interrupted:
+                if should_stop():
+                    interrupted = True
+                    print("\n[!] Остановка по запросу: сохраняю частичные результаты…", flush=True)
+                    break
                 img_f, fi_p, t_p, dets_p = pending.popleft()
                 emit_stream(img_f, fi_p, t_p, dets_p)
+    except KeyboardInterrupt:
+        interrupted = True
+        print("\n[!] Прервано (Ctrl+C): сохраняю частичные результаты…", flush=True)
     finally:
         cap.release()
-        if is_stream and writer is not None:
-            writer.release()
-        if csv_file is not None:
-            csv_file.close()
+        if is_stream:
+            if stream_stop:
+                interrupted = True
+            if writer is not None:
+                writer.release()
+                video_written = video_path
+                video_frames_written = stream_video_frames
+                writer = None
+            if csv_file is not None:
+                csv_file.close()
+                csv_file = None
         if args.show:
             cv2.destroyAllWindows()
 
@@ -492,6 +653,19 @@ def main() -> int:
     n_interp = 0
 
     if not is_stream:
+        if not interrupted:
+            stages_end = 2 if writer is not None else 1
+            if processed != last_progress_frame:
+                print(format_progress(1, stages_end, processed, total_frames or processed,
+                                      time.perf_counter() - t_start,
+                                      ms_per_frame=(infer_time / processed * 1000) if processed else None,
+                                      label="кадр "), flush=True)
+            print("Этап 1 завершён. Этап 2/2: запись размеченного видео…" if writer is not None else "Этап 1 завершён.",
+                  flush=True)
+        else:
+            pct = f" ({processed / total_frames * 100:.0f}%)" if total_frames else ""
+            print(f"Обработка остановлена на кадре {processed}{pct}; собираю частичные результаты…", flush=True)
+
         base_rows = rows
         base_rows, dropped_rows, dropped_tracks = filter_tracks(
             base_rows, min_frames, args.min_track_conf, args.strong_conf, height,
@@ -513,29 +687,64 @@ def main() -> int:
             for r in all_rows:
                 by_frame[int(r["frame"])].append(r)
             cap2 = cv2.VideoCapture(str(args.source))
+            limit = processed
             fi = 0
-            while True:
-                ok, frame = cap2.read()
-                if not ok:
-                    break
-                if args.max_frames and fi >= args.max_frames:
-                    break
-                drows = by_frame.get(fi, [])
-                header = f"det+interp | {Path(args.model).name}"
-                img = draw_frame(cv2, frame, drows, fi, fi / fps, header)
-                writer.write(img)
-                if args.show:
-                    cv2.imshow("wheels", img)
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
+            t_render = time.perf_counter()
+            header = f"det+interp | {Path(args.model).name}"
+            try:
+                while fi < limit:
+                    if not interrupted and should_stop():
+                        interrupted = True
+                        print("\n[!] Остановка по запросу: сохраняю то, что успело записаться…", flush=True)
                         break
-                fi += 1
-            cap2.release()
-            writer.release()
-            print(f"Видео: {video_path}")
+                    ok, frame = cap2.read()
+                    if not ok:
+                        break
+                    drows = by_frame.get(fi, [])
+                    img = draw_frame(cv2, frame, drows, fi, fi / fps, header)
+                    writer.write(img)
+                    video_frames_written = fi + 1
+                    if args.show:
+                        cv2.imshow("wheels", img)
+                        if cv2.waitKey(1) & 0xFF == ord("q"):
+                            interrupted = True
+                            break
+                    fi += 1
+                    if (not interrupted) and fi % 100 == 0 and fi < limit:
+                        print(format_progress(2, 2, fi, limit, time.perf_counter() - t_render,
+                                              label="запись: кадр "), flush=True)
+            except KeyboardInterrupt:
+                interrupted = True
+                print("\n[!] Запись видео прервана (Ctrl+C): сохраняю то, что успело записаться…", flush=True)
+            finally:
+                cap2.release()
+                writer.release()
+                writer = None
+            if video_frames_written > 0:
+                video_written = video_path
+                if not interrupted:
+                    print(format_progress(2, 2, video_frames_written, limit, time.perf_counter() - t_render,
+                                          label="запись: кадр "), flush=True)
+                partial = f" (частично: {video_frames_written} из {limit} кадров)" if video_frames_written < limit else ""
+                print(f"Видео: {video_path}{partial}", flush=True)
+            else:
+                try:
+                    if video_path.exists():
+                        video_path.unlink()
+                except OSError:
+                    pass
+
+    progress_percent = None
+    if total_frames:
+        progress_percent = round(min(100.0, processed / total_frames * 100.0), 1)
+    elif not is_stream:
+        progress_percent = 100.0
 
     meta = {
         "source": str(args.source),
         "stream": is_stream,
+        "status": "interrupted" if interrupted else "completed",
+        "interrupted": interrupted,
         "model": str(args.model),
         "conf": args.conf, "iou": args.iou, "imgsz": args.imgsz, "augment": use_tta, "device": device,
         "tracking": use_track, "tracker": args.tracker if use_track else None,
@@ -551,32 +760,46 @@ def main() -> int:
         "one_euro": {"min_cutoff": args.min_cutoff, "beta": args.beta, "d_cutoff": args.d_cutoff} if smooth else None,
         "max_gap_frames": max_gap,
         "video_fps": fps, "width": width, "height": height,
+        "frames_total": total_frames,
         "frames_processed": processed,
+        "progress_percent": progress_percent,
+        "estimate_sec": round(est_total, 1) if n_est else None,
         "duration_sec": round(processed / fps, 2),
         "detections": total_dets,
         "frames_with_detections": detected_frames,
         "tracked_wheels": len(tracks_seen),
         "interpolated_rows": n_interp,
         "avg_inference_ms": round(infer_time / processed * 1000, 2) if processed else None,
-        "processing_fps": round(processed / elapsed, 2) if elapsed > 0 else None,
+        "processing_fps": round(processed / elapsed, 2) if elapsed > 0 and processed > 0 else None,
+        "video_frames_written": video_frames_written if video_written is not None else 0,
         "outputs": {
-            "video": str(video_path) if writer is not None else None,
+            "video": str(video_written) if video_written is not None else None,
             "csv": str(csv_path) if save_csv else None,
         },
     }
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Обработано кадров: {processed} ({processed / fps:.1f} с видео) за {elapsed:.1f} с "
-          f"(~{processed / elapsed:.1f} FPS обработки, инференс {infer_time / processed * 1000:.1f} мс/кадр)")
+    if interrupted:
+        pct_txt = f" из {total_frames} ({processed / total_frames * 100:.0f}%)" if total_frames else ""
+        print(f"[!] Обработка прервана на кадре {processed}{pct_txt}. Частичные результаты сохранены.", flush=True)
+    fps_txt = f"~{processed / elapsed:.1f} FPS обработки, " if elapsed > 0 and processed > 0 else ""
+    inf_txt = f"{infer_time / processed * 1000:.1f} мс/кадр" if processed else "—"
+    print(f"Обработано кадров: {processed} ({processed / fps:.1f} с видео) за {elapsed:.1f} с ({fps_txt}инференс {inf_txt})")
     print(f"Детекций: {total_dets} | кадров с детекциями: {detected_frames}/{processed} | "
           f"треков: {len(tracks_seen)} | интерполировано строк: {n_interp}")
     if use_track:
-        extra = f", строк коротких/слабых треков: {dropped_rows}, треков: {dropped_tracks}" if not is_stream else ""
-        print(f"Отфильтровано: боксов без трека: {untracked_dropped}{extra}")
+        extra_txt = f", строк коротких/слабых треков: {dropped_rows}, треков: {dropped_tracks}" if not is_stream else ""
+        print(f"Отфильтровано: боксов без трека: {untracked_dropped}{extra_txt}")
     if save_csv:
         print(f"CSV : {csv_path}")
     print(f"Meta: {meta_path}")
-    return 0
+
+    if stop_file is not None:
+        try:
+            stop_file.unlink()
+        except OSError:
+            pass
+    return 130 if interrupted else 0
 
 
 if __name__ == "__main__":

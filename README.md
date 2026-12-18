@@ -204,6 +204,25 @@ ultralytics 8.4.244, opencv 5.1). В проекте `.venv` — симлинк (
 .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\mi8_01.mp4 --model runs\train\yolo11n_640\weights\best.pt
 ```
 
+## Лаунчер, прогресс и прерывание обработки
+
+- **`dist/detect_wheels.exe`** — WinForms-лаунчер (C#, `.NET Framework 4.x`, компилируется встроенным `csc.exe`:
+  исходник `tools/launcher/Launcher.cs`, сборка `python scripts/build_launcher.py`). Показывает видео из
+  `data/raw_videos` (можно добавить своё), при выборе сразу выводит параметры ролика и **оценку времени**
+  (`scripts/detect_wheels.py --estimate-only`), запускает обработку с прогресс-баром в % и логом; кнопка
+  «Остановить» аккуратно прерывает обработку с сохранением частичных результатов. PyInstaller не нужен:
+  exe — только GUI-обёртка над `.venv\Scripts\python.exe scripts\detect_wheels.py`.
+- **Заголовок запуска** (один раз): путь к видео, разрешение/fps/кадры/длительность, модель, TTA/трекер и
+  оценка времени (этап 1 — детекция/трекинг, этап 2 — запись видео; калибровка 720p ~56 мс/кадр,
+  1080p ~65 мс/кадр с TTA).
+- **Прогресс** каждые 100 кадров (и на первом): `[этап 1/2] [ 30%] кадр 1200/3828 | осталось 70% |
+  прошло 0:35 | осталось ~1:20 | колёс: 3 | 64.8 мс/кадр` — общий процент (этап 1: 0–90%, запись видео:
+  90–100%), остаток в %, прошедшее время и ETA.
+- **Прерывание**: Ctrl+C в консоли, кнопка «Остановить» в лаунчере или файл-флаг `--stop-file <путь>`.
+  Сохраняются CSV, частичное размеченное видео (кадры до точки остановки) и `meta.json` со
+  `status: "interrupted"`, `frames_processed`, `frames_total`, `progress_percent`, `video_frames_written`;
+  код возврата 130.
+
 ## Выходные данные `detect_wheels.py`
 
 `outputs/<video>/<video>_tracks.csv`:

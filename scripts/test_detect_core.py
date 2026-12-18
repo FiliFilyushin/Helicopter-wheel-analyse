@@ -131,8 +131,38 @@ def test_interpolate_only_kept_tracks() -> None:
     check(sorted(int(r["frame"]) for r in extra) == [2, 3, 4], "кадры интерполяции 2,3,4")
 
 
+def test_estimate_and_progress() -> None:
+    # оценка времени: 1080p с TTA и записью видео — минуты, без видео — меньше
+    t_full, s1, s2 = dw.estimate_total_seconds(3828, 1920, 1080, True, True)
+    check(200 < t_full < 500, f"оценка 1080p с TTA и видео ожидалась 3-8 мин, получено {t_full:.0f} с")
+    check(s2 > 0 and s1 > s2, "этап 1 должен быть длиннее записи видео")
+    check(dw.estimate_total_seconds(1000, 1280, 720, True, False)[0] < t_full, "без видео оценка меньше")
+    check(dw.estimate_total_seconds(1000, 1280, 720, False, True)[1] <
+          dw.estimate_total_seconds(1000, 1280, 720, True, True)[1], "без TTA этап 1 быстрее")
+    check(dw.estimate_total_seconds(1000, 1280, 720, True, True, device="cpu")[0] > 5 * t_full / 4,
+          "CPU должен давать заметно большую оценку")
+    # строка прогресса: процент, остаток, ETA
+    line = dw.format_progress(1, 2, 100, 400, 10.0, wheels=2, ms_per_frame=55.0, label="кадр ")
+    check("[ 22%]" in line, f"ожидался процент 22 при 100/400 (22.5% от 90), строка: {line}")
+    check("осталось 78%" in line, f"ожидался остаток 78%, строка: {line}")
+    check("осталось ~0:30" in line, f"ETA должна быть 30 с, строка: {line}")
+    check("кадр 100/400" in line and "колёс: 2" in line, f"строка: {line}")
+    line2 = dw.format_progress(2, 2, 50, 100, 5.0, label="запись: кадр ")
+    check("[ 95%]" in line2 and "осталось  5%" in line2, f"этап 2 должен идти 90..100%, строка: {line2}")
+    line3 = dw.format_progress(1, 1, 50, 100, 5.0)
+    check("[ 50%]" in line3 and "осталось 50%" in line3, f"без видео 50/100 = 50%, строка: {line3}")
+    check(dw._fmt_time(125) == "2:05" and dw._fmt_time(0) == "0:00", "_fmt_time")
+    # неизвестное число кадров — без процентов, но со счётчиком
+    line4 = dw.format_progress(1, 1, 200, None, 12.0, label="кадр ")
+    check("кадр 200" in line4 and "%" not in line4, f"без total процентов быть не должно: {line4}")
+    # eta=False (первый кадр после прогрева CUDA) — без прогноза ETA
+    line5 = dw.format_progress(1, 2, 1, 150, 1.0, wheels=2, label="кадр ", eta=False)
+    check("осталось ~" not in line5 and "осталось 99%" in line5, f"без ETA, но с процентом остатка: {line5}")
+
+
 def main() -> int:
-    tests = [test_track_is_valid, test_filter_tracks, test_track_quality_online, test_interpolate_only_kept_tracks]
+    tests = [test_track_is_valid, test_filter_tracks, test_track_quality_online,
+             test_interpolate_only_kept_tracks, test_estimate_and_progress]
     for t in tests:
         t()
         print(f"  ok  {t.__name__}")
