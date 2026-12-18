@@ -7,6 +7,7 @@
 
 Примеры:
     python scripts/predraft_labels.py --pilot                    # все неразмеченные пилотные кадры
+    python scripts/predraft_labels.py --list data/extra_frames.txt   # батч 2 (отбор select_extra_frames.py)
     python scripts/predraft_labels.py --pilot --conf 0.15 --augment
     python scripts/predraft_labels.py --pilot --dry-run          # только статистика, ничего не писать
     python scripts/predraft_labels.py --pilot --overwrite        # перезаписать существующие черновики
@@ -37,8 +38,12 @@ def collect_frames(args) -> list[tuple[str, str, Path]]:
     labels_root = Path(args.labels_dir)
     draft_root = Path(args.out_dir)
     items: list[tuple[str, str, Path]] = []
-    if args.pilot:
-        pf = Path(args.pilot_file)
+    list_file = getattr(args, "list", None)
+    if args.pilot or list_file:
+        pf = Path(list_file) if list_file else Path(args.pilot_file)
+        if not pf.exists():
+            print(f"Нет списка кадров: {pf}")
+            return []
         for line in pf.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if "/" not in line:
@@ -77,6 +82,9 @@ def parse_args():
     ap.add_argument("--labels-dir", default=str(ROOT / "data" / "labels"))
     ap.add_argument("--pilot", action="store_true", help="только кадры из data/pilot_frames.txt")
     ap.add_argument("--pilot-file", default=str(ROOT / "data" / "pilot_frames.txt"))
+    ap.add_argument("--list", default=None,
+                    help="файл со своим списком кадров (<video_id>/<frame_stem> по строке), "
+                         "например data/extra_frames.txt (батч 2)")
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT), help="куда писать черновики")
     ap.add_argument("--overwrite", action="store_true",
                     help="перезаписать существующие черновики и кадры, у которых уже есть финальная метка")
@@ -193,7 +201,13 @@ def main() -> int:
 
     print(f"\nЧерновики: {n_written} кадров с боксами ({n_boxes} bbox) | кадров без детекций: {n_empty} | "
           f"папка: {out_root}")
-    print("Дальше: .\\.venv\\Scripts\\python.exe scripts\\annotate.py --all --pilot")
+    if args.list:
+        hint = f".\\.venv\\Scripts\\python.exe scripts\\annotate.py --all --list {args.list}"
+    elif args.pilot:
+        hint = ".\\.venv\\Scripts\\python.exe scripts\\annotate.py --all --pilot"
+    else:
+        hint = ".\\.venv\\Scripts\\python.exe scripts\\annotate.py --all"
+    print(f"Дальше: {hint}")
     return 0
 
 

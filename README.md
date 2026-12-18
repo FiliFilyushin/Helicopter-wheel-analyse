@@ -37,6 +37,8 @@ scripts/
   screen_videos.py     COCO-предфильтр: где техника крупная
   screen_world.py      YOLO-World: насколько крупный вертолёт в кадре
   make_pilot_list.py   пилотный список кадров data/pilot_frames.txt
+  scan_frames.py       скан неразмеченных кадров моделью -> data/frame_scan.csv
+  select_extra_frames.py  отбор кадров батча 2 по скану и YOLO-World -> data/extra_frames.txt
   predraft_labels.py   черновики меток неразмеченных кадров моделью -> data/draft_labels
   add_video.py         добавить видео в videos.csv (авто-параметры)
   extract_frames.py    нарезка кадров для разметки
@@ -153,6 +155,26 @@ ultralytics 8.4.244, opencv 5.1). В проекте `.venv` — симлинк (
 остаются на ручную разметку. Из 54 черновиков принято 8 кадров (остальные отклонены — ложные срабатывания:
 кабина, палуба без вертолёта, самолёты), плюс поправлены 7 ранее размеченных кадров (добавлены пропущенные колёса).
 Итог пилота: 126 размеченных кадров / 339 bbox, 49 кадров пропущено (колёс не видно / не вертолёт).
+
+### Батч 2: доразметка по скану модели (кадры с вертолётом)
+
+Все ещё неразмеченные кадры (1 fps, 19 роликов) прогнаны обученной моделью с TTA и порогом conf 0.05:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\scan_frames.py --augment      # -> data/frame_scan.csv
+.\.venv\Scripts\python.exe scripts\select_extra_frames.py        # -> data/extra_frames.txt + outputs/extra_frames_report.csv
+.\.venv\Scripts\python.exe scripts\predraft_labels.py --list data\extra_frames.txt
+.\.venv\Scripts\python.exe scripts\annotate.py --all --list data\extra_frames.txt
+```
+
+- скан: 3070 неразмеченных кадров, детекции на 2873 из них (20 051 bbox);
+- отбор: 200 кадров — train 140 / val 30 / test 30; приоритет кадрам, где модель видит колёса
+  (`max_conf >= 0.20`), плюс до 2 «сложных» кадров на ролик, где YOLO-World видит крупный вертолёт
+  (`frac_height >= 0.25`), а модель колёс молчит; шаг не меньше 3 с (train) / 4 с (val, test) внутри
+  ролика; 4 кадра с самолётом исключены через `data/extra_skip.txt`; 13 кадров списка — из пилотного
+  списка, 17 — из `d9257bbf…` и 12 — из `6b3162012dc5…` (ролики, где до этого не было ни одной метки);
+- черновики: 195 кадров / 967 bbox; 5 «сложных» кадров остались без детекций (размечать вручную или пропустить);
+- аннотатор с `--list` открывает только кадры из списка (ролики по очереди); черновики — в статусе `DRAFT (model)`.
 
 ### Следующий шаг: пилотная разметка (нужны ваши глаза)
 

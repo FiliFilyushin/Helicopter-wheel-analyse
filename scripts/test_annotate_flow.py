@@ -342,6 +342,31 @@ def main() -> int:
     check(f2l.exists() and len(f2l.read_text(encoding="utf-8").strip().splitlines()) == 2 and not d2.exists(),
           "черновик f2 + правка + Q -> сохранено 2 bbox, черновик удалён")
 
+    # ============ Сценарий 6: --list (батч 2: только кадры из списка) ============
+    print("Сценарий 6: --list (свой список кадров)")
+    sb6 = SANDBOX / "list"
+    if sb6.exists():
+        shutil.rmtree(sb6)
+    make_frames(sb6 / "frames" / "v", n=4, prefix="v_f")
+    make_frames(sb6 / "frames" / "v2", n=2, prefix="v2_f")
+    L6 = sb6 / "labels"
+    D6 = sb6 / "drafts"
+    list6 = sb6 / "frames.txt"
+    list6.write_text("v/v_f000000\nv/v_f000003\nv2/v2_f000001\n", encoding="utf-8")
+    common6 = ["--frames-dir", str(sb6 / "frames"), "--labels-dir", str(L6), "--draft-dir", str(D6)]
+    d6 = D6 / "v" / "v_f000000.txt"
+    d6.parent.mkdir(parents=True, exist_ok=True)
+    d6.write_text("0 0.3 0.3 0.1 0.1\n", encoding="utf-8")
+    run_annotate(common6 + ["--all", "--list", str(list6)],
+                 [ord("d"), (ord("d"), lambda cb: draw_box(cb)), (ord("q"), lambda cb: draw_box(cb))])
+    check((L6 / "v" / "v_f000000.txt").exists() and not d6.exists(),
+          "--list: черновик первого кадра списка принят по D")
+    check(not (L6 / "v" / "v_f000001.txt").exists() and not (L6 / "v" / "v_f000002.txt").exists(),
+          "--list: кадры вне списка не открывались и не тронуты")
+    check((L6 / "v" / "v_f000003.txt").exists(), "--list: D -> следующий кадр из списка (f3), bbox сохранён")
+    check((L6 / "v2" / "v2_f000001.txt").exists() and not (L6 / "v2" / "v2_f000000.txt").exists(),
+          "--list: D на последнем кадре списка ролика v -> v2/v2_f000001 (кадр вне списка пропущен)")
+
     shutil.rmtree(SANDBOX, ignore_errors=True)
     print("\nИТОГ:", "annotate flow: все проверки пройдены" if ok else "annotate flow: ЕСТЬ ОШИБКИ")
     return 0 if ok else 2

@@ -11,6 +11,7 @@
     python scripts/annotate.py --video mi8_01 --start 40
     python scripts/annotate.py --all                # все видео из data/frames по очереди
     python scripts/annotate.py --all --pilot        # только пилотные кадры (data/pilot_frames.txt)
+    python scripts/annotate.py --all --list data/extra_frames.txt   # только кадры из своего списка (батч 2)
 
 Черновики модели (scripts/predraft_labels.py -> data/draft_labels/<video_id>/<frame>.txt):
     если финальной метки у кадра нет, а черновик есть — боксы черновика показываются в статусе
@@ -86,6 +87,9 @@ def main() -> int:
     ap.add_argument("--pilot", action="store_true",
                     help="размечать только кадры из data/pilot_frames.txt (отобранные, где вертолёт крупный)")
     ap.add_argument("--pilot-file", default=str(ROOT / "data" / "pilot_frames.txt"))
+    ap.add_argument("--list", default=None,
+                    help="файл со своим списком кадров (<video_id>/<frame_stem> по строке), "
+                         "например data/extra_frames.txt (батч 2)")
     args = ap.parse_args()
 
     import cv2
@@ -97,23 +101,25 @@ def main() -> int:
     labels_root = Path(args.labels_dir)
     draft_root = Path(args.draft_dir)
 
+    list_file = Path(args.list) if args.list else (Path(args.pilot_file) if args.pilot else None)
+    use_list = list_file is not None
     pilot_map: dict[str, list[str]] = {}
-    if args.pilot:
-        pf = Path(args.pilot_file)
-        if not pf.exists():
-            print(f"Нет пилотного списка: {pf} (сделайте: python scripts/make_pilot_list.py)")
+    if use_list:
+        if not list_file.exists():
+            print(f"Нет списка кадров: {list_file} (для пилота: python scripts/make_pilot_list.py; "
+                  f"батч 2: python scripts/select_extra_frames.py)")
             return 1
-        for line in pf.read_text(encoding="utf-8").splitlines():
+        for line in list_file.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if "/" in line:
                 v, s = line.split("/", 1)
                 pilot_map.setdefault(v, []).append(s)
         if not pilot_map:
-            print("Пилотный список пуст.")
+            print("Список кадров пуст.")
             return 1
 
     if args.all:
-        vids = sorted(pilot_map) if args.pilot else sorted(p.name for p in frames_root.iterdir() if p.is_dir())
+        vids = sorted(pilot_map) if use_list else sorted(p.name for p in frames_root.iterdir() if p.is_dir())
     elif args.video:
         p = Path(args.video)
         vids = [str(p) if (p.exists() and p.is_dir()) else p.name]
@@ -337,7 +343,7 @@ def main() -> int:
             continue
         vname = vdir.name
         imgs = sorted(p for p in vdir.iterdir() if p.suffix.lower() in IMG_EXTS)
-        if args.pilot:
+        if use_list:
             wanted = pilot_map.get(vname, [])
             by_stem = {p.stem: p for p in imgs}
             imgs = [by_stem[s] for s in wanted if s in by_stem]
@@ -518,7 +524,7 @@ def main() -> int:
                 st["boxes"] = st["undo"].pop()
                 st["sel"] = None
                 cur["dirty"] = True
-        elif key in (8, 46, 127, ord("e")):  # delete selected
+        elif key in (8, 46, 127):  # delete selected (Backspace / Delete)
             if st["sel"] is not None and 0 <= st["sel"] < len(st["boxes"]):
                 st["undo"].append([b[:] for b in st["boxes"]])
                 st["undo"] = st["undo"][-30:]

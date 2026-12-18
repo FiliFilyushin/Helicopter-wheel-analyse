@@ -19,6 +19,7 @@
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\annotate.py --all      # или --video <video_id>
+.\.venv\Scripts\python.exe scripts\annotate.py --all --list data\extra_frames.txt   # батч 2: только кадры из списка
 ```
 
 - ЛКМ+протяжка — новый bbox; ЛКМ внутри — переместить; ЛКМ за уголок — изменить размер.
