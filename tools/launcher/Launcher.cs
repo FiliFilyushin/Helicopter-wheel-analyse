@@ -92,7 +92,7 @@ namespace HeliWheels
         private TabControl tabs;
 
         // ---- вкладка «Детекция» ----
-        private ComboBox cmbVideos;
+        private ComboBox cmbModel, cmbVideos;
         private Button btnRefreshVideos, btnAdd, btnStart, btnStop, btnOpen;
         private GroupBox grpParams;
         private CheckBox chkTta, chkNoVideo;
@@ -217,15 +217,30 @@ namespace HeliWheels
         // ==================================================================
         private void BuildDetectTab(TabPage tp, ToolTip tip)
         {
+            Label lblModel = new Label();
+            lblModel.Text = "Модель (папка в runs\\train):";
+            lblModel.Location = new Point(14, 14);
+            lblModel.AutoSize = true;
+            tp.Controls.Add(lblModel);
+
+            cmbModel = new ComboBox();
+            cmbModel.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbModel.Location = new Point(14, 38);
+            cmbModel.Size = new Size(330, 26);
+            tip.SetToolTip(cmbModel, "Какая модель используется в прогоне. yolo11n_640 — быстрая основная; "
+                + "yolo11n_960 — точнее на мелких колёсах, но медленнее (если обучена). "
+                + "Список обновляется кнопкой «Обновить» сверху окна.");
+            tp.Controls.Add(cmbModel);
+
             lblPick = new Label();
-            lblPick.Text = "Видео из папки data\\raw_videos (добавьте своё кнопкой «Добавить видео…»):";
-            lblPick.Location = new Point(14, 14);
+            lblPick.Text = "Видео из data\\raw_videos (добавьте своё кнопкой «Добавить видео…»):";
+            lblPick.Location = new Point(360, 14);
             lblPick.AutoSize = true;
             tp.Controls.Add(lblPick);
 
             cmbVideos = new ComboBox();
             cmbVideos.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbVideos.Location = new Point(14, 40);
+            cmbVideos.Location = new Point(14, 70);
             cmbVideos.Size = new Size(690, 26);
             cmbVideos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             cmbVideos.SelectedIndexChanged += delegate { UpdateEstimate(); };
@@ -233,7 +248,7 @@ namespace HeliWheels
 
             btnRefreshVideos = new Button();
             btnRefreshVideos.Text = "Обновить";
-            btnRefreshVideos.Location = new Point(714, 38);
+            btnRefreshVideos.Location = new Point(714, 68);
             btnRefreshVideos.Size = new Size(104, 28);
             btnRefreshVideos.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnRefreshVideos.Click += delegate { LoadVideos(null); };
@@ -241,7 +256,7 @@ namespace HeliWheels
 
             btnAdd = new Button();
             btnAdd.Text = "Добавить видео…";
-            btnAdd.Location = new Point(824, 38);
+            btnAdd.Location = new Point(824, 68);
             btnAdd.Size = new Size(150, 28);
             btnAdd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnAdd.Click += delegate { AddVideo(); };
@@ -249,7 +264,7 @@ namespace HeliWheels
 
             lblParams = new Label();
             lblParams.Text = "";
-            lblParams.Location = new Point(14, 76);
+            lblParams.Location = new Point(14, 106);
             lblParams.Size = new Size(950, 20);
             lblParams.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblParams.ForeColor = Color.DimGray;
@@ -257,7 +272,7 @@ namespace HeliWheels
 
             lblEstimate = new Label();
             lblEstimate.Text = "Примерное время выполнения: —";
-            lblEstimate.Location = new Point(14, 98);
+            lblEstimate.Location = new Point(14, 128);
             lblEstimate.Size = new Size(950, 20);
             lblEstimate.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblEstimate.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
@@ -265,7 +280,7 @@ namespace HeliWheels
 
             grpParams = new GroupBox();
             grpParams.Text = "Параметры обработки на этот прогон (по умолчанию — рекомендуемые; меняйте при необходимости)";
-            grpParams.Location = new Point(14, 124);
+            grpParams.Location = new Point(14, 154);
             grpParams.Size = new Size(960, 160);
             grpParams.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             tp.Controls.Add(grpParams);
@@ -316,7 +331,7 @@ namespace HeliWheels
 
             btnStart = new Button();
             btnStart.Text = "▶  Запустить обработку";
-            btnStart.Location = new Point(14, 296);
+            btnStart.Location = new Point(14, 330);
             btnStart.Size = new Size(220, 36);
             btnStart.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             btnStart.Click += delegate { StartDetect(); };
@@ -324,7 +339,7 @@ namespace HeliWheels
 
             btnStop = new Button();
             btnStop.Text = "■  Остановить (сохранить частично)";
-            btnStop.Location = new Point(244, 296);
+            btnStop.Location = new Point(244, 330);
             btnStop.Size = new Size(260, 36);
             btnStop.Enabled = false;
             btnStop.Click += delegate { StopJob(); };
@@ -332,7 +347,7 @@ namespace HeliWheels
 
             btnOpen = new Button();
             btnOpen.Text = "Открыть папку результатов";
-            btnOpen.Location = new Point(700, 296);
+            btnOpen.Location = new Point(700, 330);
             btnOpen.Size = new Size(274, 36);
             btnOpen.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnOpen.Enabled = false;
@@ -340,7 +355,7 @@ namespace HeliWheels
             tp.Controls.Add(btnOpen);
 
             prg = new ProgressBar();
-            prg.Location = new Point(14, 342);
+            prg.Location = new Point(14, 376);
             prg.Size = new Size(960, 20);
             prg.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             prg.Minimum = 0;
@@ -349,7 +364,7 @@ namespace HeliWheels
 
             lblProgress = new Label();
             lblProgress.Text = "Готово к запуску. Выберите видео и нажмите «Запустить обработку».";
-            lblProgress.Location = new Point(14, 366);
+            lblProgress.Location = new Point(14, 402);
             lblProgress.Size = new Size(960, 20);
             lblProgress.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             tp.Controls.Add(lblProgress);
@@ -360,8 +375,8 @@ namespace HeliWheels
             txtLog.ScrollBars = ScrollBars.Both;
             txtLog.WordWrap = false;
             txtLog.Font = new Font("Consolas", 9.5f);
-            txtLog.Location = new Point(14, 394);
-            txtLog.Size = new Size(960, 380);
+            txtLog.Location = new Point(14, 430);
+            txtLog.Size = new Size(960, 338);
             txtLog.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             tp.Controls.Add(txtLog);
 
@@ -860,6 +875,7 @@ namespace HeliWheels
                         tb.Append("• ").Append(nm).Append(mark).Append(" — (results.csv нет)\r\n");
                 }
                 FillCombo(cmbRunModel, names, "yolo11n_640");
+                FillCombo(cmbModel, names, "yolo11n_640");
             }
             lblTrainInfo.Text = tb.ToString();
 
@@ -1179,6 +1195,9 @@ namespace HeliWheels
             if (maxFrames > 0) sb.Append(" --max-frames ").Append(maxFrames);
             if (!chkTta.Checked) sb.Append(" --no-augment");
             if (chkNoVideo.Checked) sb.Append(" --no-video");
+            string msel = cmbModel.SelectedItem == null ? "" : cmbModel.SelectedItem.ToString();
+            if (msel != "")
+                sb.Append(" --model \"").Append("runs\\train\\").Append(msel).Append("\\weights\\best.pt\"");
             extra = sb.ToString();
             return true;
         }
@@ -1721,12 +1740,27 @@ namespace HeliWheels
                     if (!c12) ok = false;
                     sb.AppendLine((c12 ? "ok   " : "FAIL ") + "охват: батч 2 :: " + sEx);
 
+                    // выбор модели
+                    f.ResetParams();
+                    f.cmbModel.Items.Add("yolo11n_640");
+                    f.cmbModel.SelectedIndex = 0;
+                    r = f.TryBuildExtraArgs(out extra, out err, out bad);
+                    bool c13 = r && extra.Contains("--model \"runs\\train\\yolo11n_640\\weights\\best.pt\"");
+                    if (!c13) ok = false;
+                    sb.AppendLine((c13 ? "ok   " : "FAIL ") + "выбор модели :: " + extra);
+
+                    f.cmbModel.SelectedIndex = -1;
+                    r = f.TryBuildExtraArgs(out extra, out err, out bad);
+                    bool c14 = r && !extra.Contains("--model");
+                    if (!c14) ok = false;
+                    sb.AppendLine((c14 ? "ok   " : "FAIL ") + "без выбранной модели ключ не передаётся :: " + extra);
+
                     // сводка проекта: скрипт должен вернуть валидный JSON
                     string json = RunProjectInfoSync(rootDir);
                     Dictionary<string, object> inf = TryParseInfo(json);
-                    bool c13 = inf != null && ToInt(Get(inf, "labeled_frames")) > 0 && AsDict(Get(inf, "model")) != null;
-                    if (!c13) ok = false;
-                    sb.AppendLine((c13 ? "ok   " : "FAIL ") + "project_info.py вернул валидную сводку :: "
+                    bool c15 = inf != null && ToInt(Get(inf, "labeled_frames")) > 0 && AsDict(Get(inf, "model")) != null;
+                    if (!c15) ok = false;
+                    sb.AppendLine((c15 ? "ok   " : "FAIL ") + "project_info.py вернул валидную сводку :: "
                         + (inf != null ? "кадров=" + ToInt(Get(inf, "labeled_frames")) : "parse error"));
                 }
             }

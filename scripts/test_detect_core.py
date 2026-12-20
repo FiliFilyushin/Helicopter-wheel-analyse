@@ -13,6 +13,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import detect_wheels as dw  # noqa: E402
 
@@ -221,10 +223,53 @@ def test_model_fallback() -> None:
     check(p.name == "best.pt" and not auto, "основная модель должна находиться")
 
 
+def test_kalman_and_centroid() -> None:
+    """Калман: на синтетике «постоянная скорость + шум» сглаживает лучше сырых замеров;
+    центроид: тёмный диск в сером кропе -> центр диска точнее центра bbox."""
+    rng = np.random.default_rng(7)
+    t = np.arange(60) / 30.0
+    truth = 100.0 + 60.0 * t
+    noisy = truth + rng.normal(0, 5.0, t.size)
+    kf = dw.Kalman1D(r=4.0, q_a=40.0, v0=80.0)
+    out = [kf(z, ti) for z, ti in zip(noisy, t)]
+    rmse_raw = float(np.sqrt(np.mean((noisy - truth) ** 2)))
+    rmse_k = float(np.sqrt(np.mean((np.array(out) - truth) ** 2)))
+    check(rmse_k < rmse_raw * 0.6, f"Калман должен гасить шум (raw={rmse_raw:.2f}, kalman={rmse_k:.2f})")
+    # переинициализация при большом пропуске не должна падать
+    kf2 = dw.Kalman1D()
+    check(abs(kf2(5.0, 0.0) - 5.0) < 1e-9, "первый замер Калмана — как есть")
+    check(abs(kf2(300.0, 5.0) - 300.0) < 1e-9, "после пропуска > 1 с — переинициализация")
+    # выбор режима: oneeuro / kalman / none задаются ключом
+    import re as _re
+    src = Path(dw.__file__).read_text(encoding="utf-8")
+    check('"--smooth"' in src and 'choices=["oneeuro", "kalman", "none"]' in src, "ключ --smooth объявлен")
+    check('"--center-mode"' in src and 'choices=["bbox", "centroid"]' in src, "ключ --center-mode объявлен")
+
+    # центроид: тёмный диск радиусом 8 в центре кропа 40x40, bbox смещён вправо-вниз
+    import cv2
+    img = np.full((40, 40, 3), 220, dtype=np.uint8)
+    cv2.circle(img, (20, 20), 8, (30, 30, 30), -1)
+    x1, y1, x2, y2 = 12.0, 12.0, 32.0, 32.0  # bbox-центр (22, 22), истинный центр диска (20, 20)
+    rc = dw.refine_center(cv2, img, x1, y1, x2, y2)
+    check(rc is not None, "центроид найден")
+    check(abs(rc[0] - 20.0) < 0.6 and abs(rc[1] - 20.0) < 0.6,
+          f"центроид должен быть у центра диска, получено {rc}")
+    # однородный кроп -> None (fallback на bbox-центр)
+    plain = np.full((40, 40, 3), 128, dtype=np.uint8)
+    check(dw.refine_center(cv2, plain, x1, y1, x2, y2) is None, "однородный кроп -> None")
+    # линии: draw_frame не падает и с двумя точками, и с нулём
+    drows = [{"origin": "detected", "wheel_id": 1, "x": 10, "y": 10, "x1": 5, "y1": 5, "x2": 15, "y2": 15, "conf": 0.9},
+             {"origin": "detected", "wheel_id": 2, "x": 100, "y": 90, "x1": 95, "y1": 85, "x2": 105, "y2": 95, "conf": 0.8}]
+    out_img = dw.draw_frame(cv2, img, drows, 0, 0.0, "test", links=True)
+    check(out_img.shape == img.shape, "draw_frame возвращает кадр")
+    out_img2 = dw.draw_frame(cv2, img, [], 0, 0.0, "test", links=True)
+    check(out_img2.shape == img.shape, "draw_frame без колёс не падает")
+
+
 def main() -> int:
     tests = [test_track_is_valid, test_filter_tracks, test_track_quality_online,
              test_interpolate_only_kept_tracks, test_estimate_and_progress, test_launcher_defaults,
-             test_model_fallback]
+             test_model_fallback, test_kalman_and_centroid]
     for t in tests:
         t()
         print(f"  ok  {t.__name__}")

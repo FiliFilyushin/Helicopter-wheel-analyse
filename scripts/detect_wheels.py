@@ -8,7 +8,9 @@
   3) отбрасывает короткие/слабые треки (фильтр по длине и уверенности: палуба без вертолёта,
      кабина, блики не доживают до min-track-frames кадров или не проходят порог conf;
      крупные bbox — элементы кабины, ящики — требуют более высокой медианной уверенности);
-  4) сглаживает центр каждого колеса (фильтр One-Euro);
+  4) уточняет центр каждого колеса субпиксельно (центроид тёмной области шины внутри bbox —
+     момент изображения; при вырожденной маске — центр bbox) и сглаживает траекторию
+     (фильтр One-Euro по умолчанию, или фильтр Калмана: --smooth kalman);
   5) для файлов дополнительно интерполирует короткие пропуски (окклюзия, размытие);
   6) печатает прогресс в процентах (сколько осталось, ETA) и в самом начале — какое видео
      обрабатывается и оценку времени; по Ctrl+C (или файлу --stop-file) прерывается аккуратно,
@@ -34,7 +36,8 @@
 
 CSV: frame, time_sec, wheel_id, x, y, raw_x, raw_y, x1, y1, x2, y2, conf, origin
      x, y — итоговый центр (сглаженный для origin=detected, линейный для origin=interpolated)
-     raw_x, raw_y — несглаженный центр bbox
+     raw_x, raw_y — несглаженный центр: субпиксельный центроид тёмной области внутри bbox
+                    (--center-mode centroid, по умолчанию) или центр bbox (--center-mode bbox)
      origin — detected | interpolated
 """
 from __future__ import annotations
@@ -47,6 +50,8 @@ import sys
 import time
 from collections import defaultdict, deque
 from pathlib import Path
+
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 STREAM_PREFIXES = ("rtsp://", "http://", "https://", "rtmp://", "udp://", "tcp://")
@@ -96,6 +101,88 @@ class OneEuroFilter:
         x_hat = a * x + (1.0 - a) * self.x_prev
         self.x_prev, self.dx_prev, self.t_prev = x_hat, dx_hat, float(t)
         return x_hat
+
+
+class Kalman1D:
+    """Постоянно-скоростной фильтр Калмана для одной координаты (стандарт real-time).
+
+    Состояние [позиция, скорость]; шум процесса — случайное ускорение (q_a),
+    шум измерения — дисперсия центра (r). Математика: predict (F·P·Fᵀ + Q) и
+    update (инновация с коэффициентом Калмана K = P·Hᵀ / (H·P·Hᵀ + r)).
+    При пропуске дольше 1 с фильтр переинициализируется (камера могла сместиться).
+    """
+
+    def __init__(self, r: float = 4.0, q_a: float = 40.0, v0: float = 80.0):
+        self.r = float(r)
+        self.q_a = float(q_a)
+        self.v0 = float(v0)
+        self.reset()
+
+    def reset(self) -> None:
+        self.x: float | None = None
+        self.v = 0.0
+        self.p = np.zeros((2, 2))
+        self.t: float | None = None
+
+    def __call__(self, z: float, t: float) -> float:
+        if self.x is None or self.t is None:
+            self.x, self.t = float(z), float(t)
+            self.p = np.array([[self.r, 0.0], [0.0, self.v0 ** 2]])
+            return float(z)
+        dt = float(t) - self.t
+        self.t = float(t)
+        if dt <= 1e-6:
+            dt = 1e-3
+        if dt > 1.0:
+            self.reset()
+            return self.__call__(z, t)
+        f = np.array([[1.0, dt], [0.0, 1.0]])
+        q = np.array([[dt ** 4 / 4.0, dt ** 3 / 2.0], [dt ** 3 / 2.0, dt ** 2]]) * (self.q_a ** 2)
+        # predict
+        xp = f @ np.array([self.x, self.v])
+        pp = f @ self.p @ f.T + q
+        # update
+        h = np.array([1.0, 0.0])
+        s = float(h @ pp @ h.T) + self.r
+        k = pp @ h.T / s
+        y = float(z) - float(h @ xp)
+        xu = xp + k * y
+        pu = (np.eye(2) - np.outer(k, h)) @ pp
+        self.x, self.v = float(xu[0]), float(xu[1])
+        self.p = pu
+        return self.x
+
+
+def refine_center(cv2, frame_bgr, x1: float, y1: float, x2: float, y2: float):
+    """Субпиксельный центр колеса: центроид тёмной области (шина) внутри bbox.
+
+    Математика: Otsu-порог по яркости кропа -> бинарная маска тёмных пикселей ->
+    первый момент изображения (центроид): cx = M10/M00, cy = M01/M00.
+    Точнее центра bbox: bbox захватывает часть фона/бликов, а шина — самая тёмная
+    связная область внутри. Если маска вырождена (однородный кроп, слишком мало или
+    слишком много тёмных пикселей) — возвращает None, используется центр bbox.
+    Стоимость — доли миллисекунды на детекцию (подходит для real-time).
+    """
+    xi1, yi1 = max(0, int(round(x1))), max(0, int(round(y1)))
+    xi2, yi2 = int(round(x2)), int(round(y2))
+    h, w = frame_bgr.shape[:2]
+    xi2, yi2 = min(xi2, w), min(yi2, h)
+    if xi2 - xi1 < 3 or yi2 - yi1 < 3:
+        return None
+    crop = frame_bgr[yi1:yi2, xi1:xi2]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    area = gray.size
+    _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    dark = thresh == 0
+    n = int(dark.sum())
+    if n < max(6, area * 0.05) or n > area * 0.92:
+        return None
+    m = cv2.moments(dark.astype(np.uint8) * 255, binaryImage=True)
+    if m["m00"] <= 0:
+        return None
+    cx = xi1 + m["m10"] / m["m00"]
+    cy = yi1 + m["m01"] / m["m00"]
+    return min(max(cx, x1), x2), min(max(cy, y1), y2)
 
 
 def interpolate_rows(rows: list[dict], max_gap: int) -> list[dict]:
@@ -294,7 +381,7 @@ def format_progress(stage: int, stages: int, done: int, total: int | None, elaps
     return " | ".join(parts)
 
 
-def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str):
+def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str, links: bool = True):
     img = frame.copy()
     for r in drows:
         detected = r["origin"] == "detected"
@@ -309,6 +396,11 @@ def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str):
         else:
             label = f"id={r['wheel_id']} (interp)"
         cv2.putText(img, label, (x1, max(14, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2, cv2.LINE_AA)
+    if links and len(drows) >= 2:
+        # линия, соединяющая центры колёс (устойчивый порядок: слева направо)
+        pts = sorted(((int(round(float(r["x"]))), int(round(float(r["y"])))) for r in drows),
+                     key=lambda p: (p[0], p[1]))
+        cv2.polylines(img, [np.array(pts, dtype=np.int32)], isClosed=False, color=(0, 255, 255), thickness=2)
     hud = f"frame {frame_idx} | t={t:.2f}s | wheels: {len(drows)} | {header}"
     cv2.putText(img, hud, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
     return img
@@ -352,6 +444,14 @@ def parse_args():
     ap.add_argument("--mid-box-conf", type=float, default=0.60,
                     help="мин. медианная уверенность для среднего bbox")
     ap.add_argument("--no-smooth", action="store_true", help="не сглаживать центр")
+    ap.add_argument("--smooth", choices=["oneeuro", "kalman", "none"], default="oneeuro",
+                    help="способ сглаживания центра: oneeuro (по умолчанию), kalman "
+                         "(постоянно-скоростной фильтр Калмана — стандарт real-time), none")
+    ap.add_argument("--center-mode", choices=["bbox", "centroid"], default="centroid",
+                    help="как считать центр колеса: bbox (центр рамки) или centroid "
+                         "(субпиксельный центроид тёмной области шины, по умолчанию)")
+    ap.add_argument("--no-links", action="store_true",
+                    help="не рисовать линии, соединяющие центры колёс, на размеченном видео")
     ap.add_argument("--min-cutoff", type=float, default=1.0, help="One-Euro: сила сглаживания (меньше = глаже)")
     ap.add_argument("--beta", type=float, default=0.05, help="One-Euro: реакция на быстрые движения (больше = отзывчивее)")
     ap.add_argument("--d-cutoff", type=float, default=1.0)
@@ -430,7 +530,8 @@ def main() -> int:
         save_video = False
     save_csv = not args.no_csv
     use_track = not args.no_track
-    smooth = use_track and not args.no_smooth
+    smooth_mode = "none" if (args.no_smooth or not use_track) else args.smooth
+    smooth = smooth_mode != "none"
     # в потоке интерполяция «задним числом» невозможна
     max_gap = 0 if is_stream else args.max_gap
     # TTA: по умолчанию для файлов (качество важнее скорости), для потока — выключено
@@ -457,7 +558,8 @@ def main() -> int:
         print(f"Параметры: {width}x{height}, {fps:.2f} fps, {n_txt}{dur_txt}", flush=True)
     tracker_name = "BoT-SORT" if use_track else "выкл"
     print(f"Модель   : {model_path.name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | "
-          f"imgsz: {args.imgsz} | трекер: {tracker_name}", flush=True)
+          f"imgsz: {args.imgsz} | трекер: {tracker_name} | центр: {args.center_mode} | "
+          f"сглаж.: {smooth_mode} | линии: {'вкл' if not args.no_links else 'выкл'}", flush=True)
     if not is_stream and n_est:
         stage_note = f"этап 1 (детекция/трекинг) ~{est_s1 / 60:.1f} мин"
         if est_s2 > 0:
@@ -548,7 +650,8 @@ def main() -> int:
                 csv_writer.writerow(r)
             csv_file.flush()
         if writer is not None or args.show:
-            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {model_path.name}")
+            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {model_path.name}",
+                             links=not args.no_links)
             if args.show:
                 cv2.imshow("wheels", img)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -596,12 +699,19 @@ def main() -> int:
                         side_frac = (max(x2 - x1, y2 - y1) / height) if height > 0 else 0.0
                         quality.update(tid, c, side_frac)
                     raw_x, raw_y = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+                    if args.center_mode == "centroid":
+                        rc = refine_center(cv2, frame, x1, y1, x2, y2)
+                        if rc is not None:
+                            raw_x, raw_y = rc
                     x, y = raw_x, raw_y
                     if smooth and tid >= 0:
                         prev = last_seen.get(tid)
                         if prev is None or (frame_idx - prev) > int(round(fps)):
-                            filters[tid] = (OneEuroFilter(args.min_cutoff, args.beta, args.d_cutoff),
-                                            OneEuroFilter(args.min_cutoff, args.beta, args.d_cutoff))
+                            if smooth_mode == "kalman":
+                                filters[tid] = (Kalman1D(), Kalman1D())
+                            else:
+                                filters[tid] = (OneEuroFilter(args.min_cutoff, args.beta, args.d_cutoff),
+                                                OneEuroFilter(args.min_cutoff, args.beta, args.d_cutoff))
                         fx, fy = filters[tid]
                         x, y = fx(raw_x, t), fy(raw_y, t)
                         last_seen[tid] = frame_idx
@@ -723,7 +833,7 @@ def main() -> int:
                     if not ok:
                         break
                     drows = by_frame.get(fi, [])
-                    img = draw_frame(cv2, frame, drows, fi, fi / fps, header)
+                    img = draw_frame(cv2, frame, drows, fi, fi / fps, header, links=not args.no_links)
                     writer.write(img)
                     video_frames_written = fi + 1
                     if args.show:
@@ -779,6 +889,9 @@ def main() -> int:
         "dropped_track_rows": dropped_rows if not is_stream else None,
         "dropped_tracks": dropped_tracks if not is_stream else None,
         "smoothing": smooth,
+        "smooth_mode": smooth_mode,
+        "center_mode": args.center_mode,
+        "links": not args.no_links,
         "one_euro": {"min_cutoff": args.min_cutoff, "beta": args.beta, "d_cutoff": args.d_cutoff} if smooth else None,
         "max_gap_frames": max_gap,
         "video_fps": fps, "width": width, "height": height,

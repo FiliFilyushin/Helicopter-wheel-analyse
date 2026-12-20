@@ -18,6 +18,8 @@
   какая модель основная (эпоха и mAP), сколько свободно места на диске.
 
 ВКЛАДКА «ДЕТЕКЦИЯ» (поиск колёс на видео):
+  - выбор модели — список папок runs\train (yolo11n_640 — быстрая основная, по умолчанию;
+    yolo11n_960 — точнее на мелких колёсах, но ~2.25x медленнее, если такая обучена);
   - выпадающий список всех видео из папки data\raw_videos;
   - кнопка «Добавить видео…» — выбрать свой файл (mp4/avi/mov/mkv/webm) и скопировать
     его в data\raw_videos;
@@ -240,6 +242,15 @@ print('длины треков:', sorted(tr.values(), reverse=True)[:15])
   # только первые 300 кадров (быстрая проверка)
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --max-frames 300
 
+  # фильтр Калмана вместо One-Euro (рекомендуется для потока/реального времени)
+  .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --smooth kalman
+
+  # центр = центр bbox (без субпиксельного уточнения центроидом)
+  .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --center-mode bbox
+
+  # без линии между центрами колёс
+  .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --no-links
+
   # только оценка времени, без обработки
   .\.venv\Scripts\python.exe scripts\detect_wheels.py --source data\raw_videos\my_landing.mp4 --estimate-only
 
@@ -251,7 +262,14 @@ print('длины треков:', sorted(tr.values(), reverse=True)[:15])
     либо --strong-conf 0.8.
 - Пропадают колёса (мелкие/смазанные):
     снизьте --min-track-conf (0.45) и --strong-conf (0.7),
-    либо поднимите --imgsz 960 (медленнее, но лучше на мелких).
+    либо поднимите --imgsz 960 (медленнее, но лучше на мелких) или выберите/обучите
+    модель 960 (вкладка «Дообучение», imgsz 960 — и выберите её во вкладке «Детекция»).
+- Центр «дрожит» или опаздывает за колесом:
+    попробуйте --smooth kalman (фильтр Калмана, лучше для быстрых движений камеры);
+    глаже — --min-cutoff 0.5; отзывчивее — --beta 0.1.
+- Центр стоит не по центру шины (смещён к краю рамки):
+    это нормально при --center-mode centroid (центр тёмной области шины точнее рамки);
+    вернуть старое поведение — --center-mode bbox.
 - Посмотреть все детекции без трекера и фильтра:
     --no-track --no-smooth
 
