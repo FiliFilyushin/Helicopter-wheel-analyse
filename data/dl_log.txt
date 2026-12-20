@@ -1,0 +1,688 @@
+﻿[rutube] Extracting URL: https://rutube.ru/video/53674061814a892b973d73aa44f77584/
+[rutube] 53674061814a892b973d73aa44f77584: Downloading video JSON
+[rutube] 53674061814a892b973d73aa44f77584: Downloading options JSON
+[rutube] 53674061814a892b973d73aa44f77584: Downloading m3u8 information
+[rutube] 53674061814a892b973d73aa44f77584: Downloading m3u8 information
+[info] 53674061814a892b973d73aa44f77584: Downloading 1 format(s): m3u8-306-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 35
+[download] Destination: data\raw_videos\53674061814a892b973d73aa44f77584.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/6a7855fbc552d59d7120f4942582afe2/
+[rutube] 6a7855fbc552d59d7120f4942582afe2: Downloading video JSON
+[rutube] 6a7855fbc552d59d7120f4942582afe2: Downloading options JSON
+[rutube] 6a7855fbc552d59d7120f4942582afe2: Downloading m3u8 information
+[rutube] 6a7855fbc552d59d7120f4942582afe2: Downloading m3u8 information
+[info] 6a7855fbc552d59d7120f4942582afe2: Downloading 1 format(s): m3u8-481-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 37
+[download] Destination: data\raw_videos\6a7855fbc552d59d7120f4942582afe2.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/637e9d7fd45a9dcdb15d26825cce28f0/
+[rutube] 637e9d7fd45a9dcdb15d26825cce28f0: Downloading video JSON
+[rutube] 637e9d7fd45a9dcdb15d26825cce28f0: Downloading options JSON
+[rutube] 637e9d7fd45a9dcdb15d26825cce28f0: Downloading m3u8 information
+[rutube] 637e9d7fd45a9dcdb15d26825cce28f0: Downloading m3u8 information
+[info] 637e9d7fd45a9dcdb15d26825cce28f0: Downloading 1 format(s): m3u8-1477-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 31
+[download] Destination: data\raw_videos\637e9d7fd45a9dcdb15d26825cce28f0.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/12391cb55e50a1ab9796ec844aede772/
+[rutube] 12391cb55e50a1ab9796ec844aede772: Downloading video JSON
+[rutube] 12391cb55e50a1ab9796ec844aede772: Downloading options JSON
+[rutube] 12391cb55e50a1ab9796ec844aede772: Downloading m3u8 information
+[rutube] 12391cb55e50a1ab9796ec844aede772: Downloading m3u8 information
+[info] 12391cb55e50a1ab9796ec844aede772: Downloading 1 format(s): m3u8-223-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 29
+[download] Destination: data\raw_videos\12391cb55e50a1ab9796ec844aede772.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/309be9fe84029fbb5736eff3a0cc5e17/
+[rutube] 309be9fe84029fbb5736eff3a0cc5e17: Downloading video JSON
+[rutube] 309be9fe84029fbb5736eff3a0cc5e17: Downloading options JSON
+[rutube] 309be9fe84029fbb5736eff3a0cc5e17: Downloading m3u8 information
+[rutube] 309be9fe84029fbb5736eff3a0cc5e17: Downloading m3u8 information
+[info] 309be9fe84029fbb5736eff3a0cc5e17: Downloading 1 format(s): m3u8-3275-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 32
+[download] Destination: data\raw_videos\309be9fe84029fbb5736eff3a0cc5e17.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/8f46338a8533f7a0545a6b496ac70e17/
+[rutube] 8f46338a8533f7a0545a6b496ac70e17: Downloading video JSON
+[rutube] 8f46338a8533f7a0545a6b496ac70e17: Downloading options JSON
+[rutube] 8f46338a8533f7a0545a6b496ac70e17: Downloading m3u8 information
+[rutube] 8f46338a8533f7a0545a6b496ac70e17: Downloading m3u8 information
+[info] 8f46338a8533f7a0545a6b496ac70e17: Downloading 1 format(s): m3u8-489-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 29
+[download] Destination: data\raw_videos\8f46338a8533f7a0545a6b496ac70e17.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/da99356264b5428afefb0f4cbc3d01e3/
+[rutube] da99356264b5428afefb0f4cbc3d01e3: Downloading video JSON
+[rutube] da99356264b5428afefb0f4cbc3d01e3: Downloading options JSON
+[rutube] da99356264b5428afefb0f4cbc3d01e3: Downloading m3u8 information
+[rutube] da99356264b5428afefb0f4cbc3d01e3: Downloading m3u8 information
+[info] da99356264b5428afefb0f4cbc3d01e3: Downloading 1 format(s): m3u8-1067-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 18
+[download] Destination: data\raw_videos\da99356264b5428afefb0f4cbc3d01e3.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/b95f8d1f41bb063e630b24e3ac213175/
+[rutube] b95f8d1f41bb063e630b24e3ac213175: Downloading video JSON
+[rutube] b95f8d1f41bb063e630b24e3ac213175: Downloading options JSON
+[rutube] b95f8d1f41bb063e630b24e3ac213175: Downloading m3u8 information
+[rutube] b95f8d1f41bb063e630b24e3ac213175: Downloading m3u8 information
+[info] b95f8d1f41bb063e630b24e3ac213175: Downloading 1 format(s): m3u8-530-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 15
+[download] Destination: data\raw_videos\b95f8d1f41bb063e630b24e3ac213175.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/09c05a7400b96ce8892042673c11181b/
+[rutube] 09c05a7400b96ce8892042673c11181b: Downloading video JSON
+[rutube] 09c05a7400b96ce8892042673c11181b: Downloading options JSON
+[rutube] 09c05a7400b96ce8892042673c11181b: Downloading m3u8 information
+[rutube] 09c05a7400b96ce8892042673c11181b: Downloading m3u8 information
+[info] 09c05a7400b96ce8892042673c11181b: Downloading 1 format(s): m3u8-2299-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 31
+[download] Destination: data\raw_videos\09c05a7400b96ce8892042673c11181b.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/84bdd08a47b901963a5a0aaa35cb242f/
+[rutube] 84bdd08a47b901963a5a0aaa35cb242f: Downloading video JSON
+[rutube] 84bdd08a47b901963a5a0aaa35cb242f: Downloading options JSON
+[rutube] 84bdd08a47b901963a5a0aaa35cb242f: Downloading m3u8 information
+[rutube] 84bdd08a47b901963a5a0aaa35cb242f: Downloading m3u8 information
+[info] 84bdd08a47b901963a5a0aaa35cb242f: Downloading 1 format(s): m3u8-4589-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 154
+[download] Destination: data\raw_videos\84bdd08a47b901963a5a0aaa35cb242f.mp4
+.\tools\yt-dlp.exe : ERROR: Unable to download video: [Errno 28] No space left on device
+строка:1 знак:32
++ ... NG='utf-8'; .\tools\yt-dlp.exe --no-progress --no-warnings --download ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: Unable t... left on device:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[rutube] Extracting URL: https://rutube.ru/video/14942620ddf829a06a0a565795e5dbbc/
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading video JSON
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading options JSON
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading m3u8 information
+[rutube] 14942620ddf829a06a0a565795e5dbbc: Downloading m3u8 information
+[info] 14942620ddf829a06a0a565795e5dbbc: Downloading 1 format(s): m3u8-445-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 13
+[download] Destination: data\raw_videos\14942620ddf829a06a0a565795e5dbbc.mp4
+ERROR: Unable to download video: [Errno 28] No space left on device
+[rutube] Extracting URL: https://rutube.ru/video/56f1f6fe27c3d6c4438af931494b27be/
+[rutube] 56f1f6fe27c3d6c4438af931494b27be: Downloading video JSON
+[rutube] 56f1f6fe27c3d6c4438af931494b27be: Downloading options JSON
+[rutube] 56f1f6fe27c3d6c4438af931494b27be: Downloading m3u8 information
+[rutube] 56f1f6fe27c3d6c4438af931494b27be: Downloading m3u8 information
+[info] 56f1f6fe27c3d6c4438af931494b27be: Downloading 1 format(s): m3u8-685-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 21
+[download] Destination: data\raw_videos\56f1f6fe27c3d6c4438af931494b27be.mp4
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 3 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag4.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 4 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag5.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag6.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 5 ...
+[download] fragment not found; Skipping fragment 6 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag7.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 7 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag8.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 8 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag9.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 9 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag10.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 10 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag11.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 11 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag12.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 12 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag13.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 13 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag14.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 14 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag15.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 15 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag16.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 16 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\56f1f6fe27c3d6c4438af931494b27be.mp
+4.part-Frag17.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 17 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 18 ...
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/5f1bc3de79549ef8fc78407d794efc9c/
+[rutube] 5f1bc3de79549ef8fc78407d794efc9c: Downloading video JSON
+[rutube] 5f1bc3de79549ef8fc78407d794efc9c: Downloading options JSON
+[rutube] 5f1bc3de79549ef8fc78407d794efc9c: Downloading m3u8 information
+[rutube] 5f1bc3de79549ef8fc78407d794efc9c: Downloading m3u8 information
+[info] 5f1bc3de79549ef8fc78407d794efc9c: Downloading 1 format(s): m3u8-1449-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 15
+[download] Destination: data\raw_videos\5f1bc3de79549ef8fc78407d794efc9c.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/243cba1055ccda26a1518e0baa0628e1/
+[rutube] 243cba1055ccda26a1518e0baa0628e1: Downloading video JSON
+[rutube] 243cba1055ccda26a1518e0baa0628e1: Downloading options JSON
+[rutube] 243cba1055ccda26a1518e0baa0628e1: Downloading m3u8 information
+[rutube] 243cba1055ccda26a1518e0baa0628e1: Downloading m3u8 information
+[info] 243cba1055ccda26a1518e0baa0628e1: Downloading 1 format(s): m3u8-482-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 31
+[download] Destination: data\raw_videos\243cba1055ccda26a1518e0baa0628e1.mp4
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/d9257bbf3cda475a5064fe1a8c73af5c/
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading video JSON
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading options JSON
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading m3u8 information
+[rutube] d9257bbf3cda475a5064fe1a8c73af5c: Downloading m3u8 information
+[info] d9257bbf3cda475a5064fe1a8c73af5c: Downloading 1 format(s): m3u8-8112-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 61
+[download] Destination: data\raw_videos\d9257bbf3cda475a5064fe1a8c73af5c.mp4
+ERROR: Unable to download video: [Errno 28] No space left on device
+[rutube] Extracting URL: https://rutube.ru/video/dedbb9e32ba6da508f689ade1a8a430f/
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading video JSON
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading options JSON
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading m3u8 information
+[rutube] dedbb9e32ba6da508f689ade1a8a430f: Downloading m3u8 information
+[info] dedbb9e32ba6da508f689ade1a8a430f: Downloading 1 format(s): m3u8-1757-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 16
+[download] Destination: data\raw_videos\dedbb9e32ba6da508f689ade1a8a430f.mp4
+ERROR: Unable to download video: [Errno 28] No space left on device
+[rutube] Extracting URL: https://rutube.ru/video/ece392be11f8830cc2efcc0bda4d5ee3/
+[rutube] ece392be11f8830cc2efcc0bda4d5ee3: Downloading video JSON
+[rutube] ece392be11f8830cc2efcc0bda4d5ee3: Downloading options JSON
+[rutube] ece392be11f8830cc2efcc0bda4d5ee3: Downloading m3u8 information
+[rutube] ece392be11f8830cc2efcc0bda4d5ee3: Downloading m3u8 information
+[info] ece392be11f8830cc2efcc0bda4d5ee3: Downloading 1 format(s): m3u8-313-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 12
+[download] Destination: data\raw_videos\ece392be11f8830cc2efcc0bda4d5ee3.mp4
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 10 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ece392be11f8830cc2efcc0bda4d5ee3.mp
+4.part-Frag11.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 11 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ece392be11f8830cc2efcc0bda4d5ee3.mp
+4.part-Frag12.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 12 ...
+[download] Download completed
+[rutube] Extracting URL: https://rutube.ru/video/ff539bbfe14c0550bc7679bd5edbdf87/
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading video JSON
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading options JSON
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading m3u8 information
+[rutube] ff539bbfe14c0550bc7679bd5edbdf87: Downloading m3u8 information
+[info] ff539bbfe14c0550bc7679bd5edbdf87: Downloading 1 format(s): m3u8-455-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 67
+[download] Destination: data\raw_videos\ff539bbfe14c0550bc7679bd5edbdf87.mp4
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag1.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 1 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag2.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 2 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag3.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 3 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag4.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 4 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag5.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 5 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag6.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 6 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag7.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 7 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag8.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 8 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag9.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 9 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag10.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 10 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag11.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 11 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag12.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 12 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag13.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 13 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag14.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 14 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag15.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 15 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag16.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 16 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag17.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 17 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag18.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 18 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag19.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 19 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag20.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 20 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag21.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 21 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag22.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 22 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag23.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 23 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag24.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 24 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag25.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 25 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag26.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 26 ...
+
+
+ERROR: unable to write data: [Errno 28] No space left on device
+Exception ignored while finalizing file <_io.BufferedWriter name='data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbdf87.mp
+4.part-Frag27.part'>:
+Traceback (most recent call last):
+  File "yt_dlp\downloader\common.py", line 480, in download
+OSError: [Errno 28] No space left on device
+[download] fragment not found; Skipping fragment 27 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag28.part'
+[download] fragment not found; Skipping fragment 28 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag29.part'
+[download] fragment not found; Skipping fragment 29 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag30.part'
+[download] fragment not found; Skipping fragment 30 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag31.part'
+[download] fragment not found; Skipping fragment 31 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag32.part'
+[download] fragment not found; Skipping fragment 32 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag33.part'
+[download] fragment not found; Skipping fragment 33 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag34.part'
+[download] fragment not found; Skipping fragment 34 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag35.part'
+[download] fragment not found; Skipping fragment 35 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag36.part'
+[download] fragment not found; Skipping fragment 36 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag37.part'
+[download] fragment not found; Skipping fragment 37 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag38.part'
+[download] fragment not found; Skipping fragment 38 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag39.part'
+[download] fragment not found; Skipping fragment 39 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag40.part'
+[download] fragment not found; Skipping fragment 40 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag41.part'
+[download] fragment not found; Skipping fragment 41 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag42.part'
+[download] fragment not found; Skipping fragment 42 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag43.part'
+[download] fragment not found; Skipping fragment 43 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag44.part'
+[download] fragment not found; Skipping fragment 44 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag45.part'
+[download] fragment not found; Skipping fragment 45 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag46.part'
+[download] fragment not found; Skipping fragment 46 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag47.part'
+[download] fragment not found; Skipping fragment 47 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag48.part'
+[download] fragment not found; Skipping fragment 48 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag49.part'
+[download] fragment not found; Skipping fragment 49 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag50.part'
+[download] fragment not found; Skipping fragment 50 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag51.part'
+[download] fragment not found; Skipping fragment 51 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag52.part'
+[download] fragment not found; Skipping fragment 52 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag53.part'
+[download] fragment not found; Skipping fragment 53 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag54.part'
+[download] fragment not found; Skipping fragment 54 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag55.part'
+[download] fragment not found; Skipping fragment 55 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag56.part'
+[download] fragment not found; Skipping fragment 56 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag57.part'
+[download] fragment not found; Skipping fragment 57 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag58.part'
+[download] fragment not found; Skipping fragment 58 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag59.part'
+[download] fragment not found; Skipping fragment 59 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag60.part'
+[download] fragment not found; Skipping fragment 60 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag61.part'
+[download] fragment not found; Skipping fragment 61 ...
+ERROR: unable to open for writing: [Errno 28] No space left on device: 'data\\raw_videos\\ff539bbfe14c0550bc7679bd5edbd
+f87.mp4.part-Frag62.part'

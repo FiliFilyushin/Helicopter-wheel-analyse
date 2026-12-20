@@ -1,0 +1,18 @@
+﻿[rutube] Extracting URL: https://rutube.ru/video/6050b24a6b3d96e82060341d94790b8a/
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading video JSON
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading options JSON
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading m3u8 information
+[rutube] 6050b24a6b3d96e82060341d94790b8a: Downloading m3u8 information
+[info] 6050b24a6b3d96e82060341d94790b8a: Downloading 1 format(s): m3u8-1817-1
+[hlsnative] Downloading m3u8 manifest
+[hlsnative] Total fragments: 10
+[download] Destination: data\raw_videos\6050b24a6b3d96e82060341d94790b8a.mp4
+[download] Download completed
+.\tools\yt-dlp.exe : WARNING: 6050b24a6b3d96e82060341d94790b8a: Possible MPEG-TS in MP4 container or malformed AAC time
+stamps. Install ffmpeg to fix this automatically
+строка:1 знак:32
++ ... NG='utf-8'; .\tools\yt-dlp.exe --no-progress -f "best[ext=mp4][vcodec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: 6050b2...s automatically:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

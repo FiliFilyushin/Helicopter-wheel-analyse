@@ -1,0 +1,198 @@
+# Окружение
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Данные и результаты (тяжёлые файлы не коммитим)
+data/raw_videos/*
+!data/raw_videos/.gitkeep
+data/frames/
+data/dataset/
+data/rejected/
+data/draft_labels/
+data/inference/
+outputs/
+runs/
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.mov
+*.webm
+*.zip
+*.rar
+
+# Прочее
+sandbox/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ===================== Шаблонные правила (github/gitignore) =====================
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[codz]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+#   Usually these files are written by a python script from a template
+#   before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+#   For a library or package, you might want to ignore these files since the code is
+#   commonly ignored for libraries.
+#   To avoid untracked files when using pip or Python project managers:
+#   uncomment the following lines:
+# .python-version
+
+# pipenv
+#   According to pypi/pipenv-2023-11-03-a2f99bb72f0b/Pipfile.lock
+#   Commonly ignored for libraries.
+Pipfile.lock
+
+# poetry
+#   Similar to Pipenv, current recommendations are to commit the poetry.lock file
+#   even for libraries. Learn more at https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
+# poetry.lock
+
+# pdm
+#   Similar to Pipenv, current recommendations are to commit the pdm.lock file
+#   even for libraries. Learn more at https://pdm-project.org/en/latest/usage/project/#working-with-version-control
+# pdm.lock
+#   pdm stores project-wide configurations in .pdm.toml, but it is recommended to keep it in .git/config
+#   See https://pdm-project.org/en/latest/usage/working-with-git/#always-write-to-project-gitconfig
+.pdm.toml
+.pdm-python
+.pdm-build/
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# PyCharm
+#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
+#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
+#  and can be added to the "global" gitignore recipe list via "git config --global core.excludesfile"
+.idea/
+
+# ===================== Возвраты (важнее шаблонных dist/ и wheels/) =====================
+!dist/detect_wheels.exe
+!dist/model/best.pt
+!wheels/
