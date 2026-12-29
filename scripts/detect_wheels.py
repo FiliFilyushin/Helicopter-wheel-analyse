@@ -381,7 +381,7 @@ def format_progress(stage: int, stages: int, done: int, total: int | None, elaps
     return " | ".join(parts)
 
 
-def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str, links: bool = True):
+def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str):
     img = frame.copy()
     for r in drows:
         detected = r["origin"] == "detected"
@@ -396,11 +396,6 @@ def draw_frame(cv2, frame, drows, frame_idx: int, t: float, header: str, links: 
         else:
             label = f"id={r['wheel_id']} (interp)"
         cv2.putText(img, label, (x1, max(14, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2, cv2.LINE_AA)
-    if links and len(drows) >= 2:
-        # линия, соединяющая центры колёс (устойчивый порядок: слева направо)
-        pts = sorted(((int(round(float(r["x"]))), int(round(float(r["y"])))) for r in drows),
-                     key=lambda p: (p[0], p[1]))
-        cv2.polylines(img, [np.array(pts, dtype=np.int32)], isClosed=False, color=(0, 255, 255), thickness=2)
     hud = f"frame {frame_idx} | t={t:.2f}s | wheels: {len(drows)} | {header}"
     cv2.putText(img, hud, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
     return img
@@ -450,8 +445,6 @@ def parse_args():
     ap.add_argument("--center-mode", choices=["bbox", "centroid"], default="centroid",
                     help="как считать центр колеса: bbox (центр рамки) или centroid "
                          "(субпиксельный центроид тёмной области шины, по умолчанию)")
-    ap.add_argument("--no-links", action="store_true",
-                    help="не рисовать линии, соединяющие центры колёс, на размеченном видео")
     ap.add_argument("--min-cutoff", type=float, default=1.0, help="One-Euro: сила сглаживания (меньше = глаже)")
     ap.add_argument("--beta", type=float, default=0.05, help="One-Euro: реакция на быстрые движения (больше = отзывчивее)")
     ap.add_argument("--d-cutoff", type=float, default=1.0)
@@ -485,6 +478,19 @@ def resolve_model_path(model_arg: str) -> tuple[Path, bool]:
     return model_path, auto_download
 
 
+def model_display_name(model_path: Path) -> str:
+    """Понятное имя модели для шапки/лога/HUD: имя запуска для runs/train/<name>/weights/best.pt
+    (напр. «yolo11n_640»), «dist/model/best.pt» для запасной копии, иначе имя файла."""
+    p = Path(model_path)
+    parts = p.parts
+    for i in range(len(parts) - 4):
+        if parts[i] == "runs" and parts[i + 1] == "train":
+            return parts[i + 2]
+    if len(parts) >= 3 and parts[-3] == "dist" and parts[-2] == "model":
+        return "dist/model/" + p.name
+    return p.name
+
+
 def main() -> int:
     _utf8_stdout()
     args = parse_args()
@@ -498,6 +504,7 @@ def main() -> int:
         print("Обучите модель (scripts/train.py) или укажите --model путь/к/best.pt "
               "(или положите файл в dist/model/best.pt)")
         return 1
+    model_name = model_display_name(model_path)   # напр. yolo11n_640 (имя запуска)
 
     device = args.device
     if device == "":
@@ -557,9 +564,9 @@ def main() -> int:
         dur_txt = f", {total_frames / fps:.1f} с" if total_frames else ""
         print(f"Параметры: {width}x{height}, {fps:.2f} fps, {n_txt}{dur_txt}", flush=True)
     tracker_name = "BoT-SORT" if use_track else "выкл"
-    print(f"Модель   : {model_path.name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | "
+    print(f"Модель   : {model_name} | устройство: {device} | TTA: {'вкл' if use_tta else 'выкл'} | "
           f"imgsz: {args.imgsz} | трекер: {tracker_name} | центр: {args.center_mode} | "
-          f"сглаж.: {smooth_mode} | линии: {'вкл' if not args.no_links else 'выкл'}", flush=True)
+          f"сглаж.: {smooth_mode}", flush=True)
     if not is_stream and n_est:
         stage_note = f"этап 1 (детекция/трекинг) ~{est_s1 / 60:.1f} мин"
         if est_s2 > 0:
@@ -650,8 +657,7 @@ def main() -> int:
                 csv_writer.writerow(r)
             csv_file.flush()
         if writer is not None or args.show:
-            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {model_path.name}",
-                             links=not args.no_links)
+            img = draw_frame(cv2, img_frame, kept, fi, ts, f"det={len(kept)} | {model_name}")
             if args.show:
                 cv2.imshow("wheels", img)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -822,7 +828,7 @@ def main() -> int:
             limit = processed
             fi = 0
             t_render = time.perf_counter()
-            header = f"det+interp | {model_path.name}"
+            header = f"det+interp | {model_name}"
             try:
                 while fi < limit:
                     if not interrupted and should_stop():
@@ -833,7 +839,7 @@ def main() -> int:
                     if not ok:
                         break
                     drows = by_frame.get(fi, [])
-                    img = draw_frame(cv2, frame, drows, fi, fi / fps, header, links=not args.no_links)
+                    img = draw_frame(cv2, frame, drows, fi, fi / fps, header)
                     writer.write(img)
                     video_frames_written = fi + 1
                     if args.show:
@@ -891,7 +897,6 @@ def main() -> int:
         "smoothing": smooth,
         "smooth_mode": smooth_mode,
         "center_mode": args.center_mode,
-        "links": not args.no_links,
         "one_euro": {"min_cutoff": args.min_cutoff, "beta": args.beta, "d_cutoff": args.d_cutoff} if smooth else None,
         "max_gap_frames": max_gap,
         "video_fps": fps, "width": width, "height": height,

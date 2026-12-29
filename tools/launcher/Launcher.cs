@@ -129,6 +129,7 @@ namespace HeliWheels
 
         private Dictionary<string, object> info;
         private string lastAutoName = "";
+        private string summaryBase = "";
 
         public MainForm(string root)
         {
@@ -218,23 +219,29 @@ namespace HeliWheels
         private void BuildDetectTab(TabPage tp, ToolTip tip)
         {
             Label lblModel = new Label();
-            lblModel.Text = "Модель (папка в runs\\train):";
-            lblModel.Location = new Point(14, 14);
+            lblModel.Text = "Модель для прогона (runs\\train):";
+            lblModel.Location = new Point(14, 12);
             lblModel.AutoSize = true;
+            lblModel.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            lblModel.ForeColor = Color.FromArgb(0, 70, 160);
             tp.Controls.Add(lblModel);
 
             cmbModel = new ComboBox();
             cmbModel.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbModel.Location = new Point(14, 38);
-            cmbModel.Size = new Size(330, 26);
+            cmbModel.Size = new Size(360, 26);
+            cmbModel.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            cmbModel.ForeColor = Color.FromArgb(0, 70, 160);
             tip.SetToolTip(cmbModel, "Какая модель используется в прогоне. yolo11n_640 — быстрая основная; "
-                + "yolo11n_960 — точнее на мелких колёсах, но медленнее (если обучена). "
+                + "yolo11n_960_b4 и др. — другие обученные запуски из runs\\train. "
+                + "Выбранная модель показывается в строке «Модель» и в статусе запуска. "
                 + "Список обновляется кнопкой «Обновить» сверху окна.");
+            cmbModel.SelectedIndexChanged += delegate { RefreshSummaryModel(); if (jobProc == null) UpdateEstimate(); };
             tp.Controls.Add(cmbModel);
 
             lblPick = new Label();
             lblPick.Text = "Видео из data\\raw_videos (добавьте своё кнопкой «Добавить видео…»):";
-            lblPick.Location = new Point(360, 14);
+            lblPick.Location = new Point(390, 14);
             lblPick.AutoSize = true;
             tp.Controls.Add(lblPick);
 
@@ -816,7 +823,8 @@ namespace HeliWheels
             }
             double free = ToDbl(Get(info, "disk_free_gb"));
             if (free > 0) sb.Append("  |  Свободно на диске: ").Append(free.ToString("0.0", CultureInfo.InvariantCulture)).Append(" ГБ");
-            lblSummary.Text = sb.ToString();
+            summaryBase = sb.ToString();
+            lblSummary.Text = summaryBase;
 
             // ---- вкладка «Разметка» ----
             StringBuilder ab = new StringBuilder();
@@ -877,6 +885,7 @@ namespace HeliWheels
                 FillCombo(cmbRunModel, names, "yolo11n_640");
                 FillCombo(cmbModel, names, "yolo11n_640");
             }
+            RefreshSummaryModel();
             lblTrainInfo.Text = tb.ToString();
 
             // имя нового запуска по умолчанию: yolo11n_640_b{n+1}
@@ -909,6 +918,15 @@ namespace HeliWheels
                 foreach (string d in Directory.GetDirectories(framesDir))
                     vids2.Add(Path.GetFileName(d));
             FillCombo(cmbVideo, vids2, "");
+        }
+
+        /// <summary>В верхней сводке дописывает, какая модель выбрана для прогона, если это не основная yolo11n_640.</summary>
+        private void RefreshSummaryModel()
+        {
+            if (summaryBase == "") return;
+            string sel = cmbModel.SelectedItem == null ? "" : cmbModel.SelectedItem.ToString();
+            string extra = (sel != "" && sel != "yolo11n_640") ? ("  |  В прогоне выбрана модель: " + sel) : "";
+            lblSummary.Text = summaryBase + extra;
         }
 
         private static void AppendSplit(StringBuilder sb, Dictionary<string, object> ds, string key)
@@ -1140,6 +1158,9 @@ namespace HeliWheels
             if (box.TextLength > 400000)
                 box.Text = box.Text.Substring(box.TextLength - 200000);
             box.AppendText(line + "\r\n");
+            // всегда прокручивать лог к последней строке (иначе новые строки уходят за нижний край)
+            box.SelectionStart = box.TextLength;
+            if (box.IsHandleCreated) box.ScrollToCaret();
         }
 
         // ==================================================================
@@ -1364,7 +1385,9 @@ namespace HeliWheels
                     break;
                 }
             }
-            lblParams.Text = par == null ? "" : ("Параметры видео: " + par);
+            string msel = cmbModel.SelectedItem == null ? "" : cmbModel.SelectedItem.ToString();
+            string modelPart = "Модель: " + (msel == "" ? "по умолчанию (yolo11n_640)" : msel);
+            lblParams.Text = par == null ? modelPart : (modelPart + "  |  Параметры видео: " + par);
             if (jobProc == null)
             {
                 txtLog.Clear();
@@ -1409,11 +1432,15 @@ namespace HeliWheels
             args.Append(" --stop-file \"").Append(stopFlag).Append("\"");
             args.Append(extra);
 
+            string msel = cmbModel.SelectedItem == null ? "" : cmbModel.SelectedItem.ToString();
+            string modelTxt = msel == "" ? "по умолчанию (yolo11n_640)" : msel;
+
             txtLog.Clear();
+            AppendLog(txtLog, "Модель: " + modelTxt);
             AppendLog(txtLog, "Запуск: scripts\\detect_wheels.py --source \"" + Path.GetFileName(video) + "\"" + extra);
             AppendLog(txtLog, "");
             prg.Value = 0;
-            lblProgress.Text = "Запуск…";
+            lblProgress.Text = "Запуск (модель: " + modelTxt + ")…";
             StartJob(args.ToString(), stopFlag, "детекция: " + Path.GetFileName(video), txtLog, 1, null);
         }
 
@@ -1762,6 +1789,29 @@ namespace HeliWheels
                     if (!c15) ok = false;
                     sb.AppendLine((c15 ? "ok   " : "FAIL ") + "project_info.py вернул валидную сводку :: "
                         + (inf != null ? "кадров=" + ToInt(Get(inf, "labeled_frames")) : "parse error"));
+
+                    // лог: каждая новая строка оставляет каретку в конце (автоскролл вниз)
+                    TextBox tb = new TextBox();
+                    tb.Multiline = true;
+                    for (int i = 0; i < 50; i++) AppendLog(tb, "строка " + i);
+                    bool c16 = tb.SelectionStart == tb.TextLength && tb.Text.Contains("строка 49");
+                    if (!c16) ok = false;
+                    sb.AppendLine((c16 ? "ok   " : "FAIL ") + "AppendLog прокручивает к концу :: SelectionStart=" + tb.SelectionStart + " TextLength=" + tb.TextLength);
+
+                    // выбранная модель видна в строке параметров и в верхней сводке
+                    f.cmbModel.Items.Add("yolo11n_960_b4");
+                    f.cmbModel.SelectedIndex = 0;
+                    f.ApplyEstimate(f.estimateSeq, "Параметры: 640x480, 25.00 fps, 100 кадров, 4.0 с\nОценка   : ~0.1 мин (0:06) — этап 1\n");
+                    bool c17 = f.lblParams.Text.StartsWith("Модель: yolo11n_640");
+                    if (!c17) ok = false;
+                    sb.AppendLine((c17 ? "ok   " : "FAIL ") + "модель в строке параметров :: " + f.lblParams.Text);
+
+                    f.summaryBase = "СВОДКА";
+                    f.cmbModel.SelectedIndex = 1;
+                    f.RefreshSummaryModel();
+                    bool c18 = f.lblSummary.Text.Contains("В прогоне выбрана модель: yolo11n_960_b4");
+                    if (!c18) ok = false;
+                    sb.AppendLine((c18 ? "ok   " : "FAIL ") + "выбранная модель в сводке :: " + f.lblSummary.Text);
                 }
             }
             catch (Exception ex)

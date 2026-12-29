@@ -221,6 +221,13 @@ def test_model_fallback() -> None:
     check((root0 / "dist" / "model" / "best.pt").exists(), "нет dist/model/best.pt (копия весов для переноса)")
     p, auto = dw.resolve_model_path(str(root0 / "runs" / "train" / "yolo11n_640" / "weights" / "best.pt"))
     check(p.name == "best.pt" and not auto, "основная модель должна находиться")
+    # понятное имя модели для шапки/HUD: имя запуска, а не «best.pt»
+    check(dw.model_display_name(p) == "yolo11n_640",
+          f"ожидалось имя запуска yolo11n_640, получено {dw.model_display_name(p)!r}")
+    check(dw.model_display_name(Path("dist/model/best.pt")) == "dist/model/best.pt",
+          f"для запасной копии ожидалось dist/model/best.pt, получено {dw.model_display_name(Path('dist/model/best.pt'))!r}")
+    check(dw.model_display_name(Path("my_model.pt")) == "my_model.pt", "для произвольного файла — его имя")
+    check("links" not in Path(dw.__file__).read_text(encoding="utf-8"), "линия между колёсами должна быть удалена из detect_wheels.py")
 
 
 def test_kalman_and_centroid() -> None:
@@ -257,13 +264,17 @@ def test_kalman_and_centroid() -> None:
     # однородный кроп -> None (fallback на bbox-центр)
     plain = np.full((40, 40, 3), 128, dtype=np.uint8)
     check(dw.refine_center(cv2, plain, x1, y1, x2, y2) is None, "однородный кроп -> None")
-    # линии: draw_frame не падает и с двумя точками, и с нулём
+    # draw_frame не падает с колёсами и без (линии между колёсами удалены)
     drows = [{"origin": "detected", "wheel_id": 1, "x": 10, "y": 10, "x1": 5, "y1": 5, "x2": 15, "y2": 15, "conf": 0.9},
              {"origin": "detected", "wheel_id": 2, "x": 100, "y": 90, "x1": 95, "y1": 85, "x2": 105, "y2": 95, "conf": 0.8}]
-    out_img = dw.draw_frame(cv2, img, drows, 0, 0.0, "test", links=True)
+    out_img = dw.draw_frame(cv2, img, drows, 0, 0.0, "test")
     check(out_img.shape == img.shape, "draw_frame возвращает кадр")
-    out_img2 = dw.draw_frame(cv2, img, [], 0, 0.0, "test", links=True)
+    out_img2 = dw.draw_frame(cv2, img, [], 0, 0.0, "test")
     check(out_img2.shape == img.shape, "draw_frame без колёс не падает")
+    # между центрами колёс в draw_frame ничего не рисуется (нет полилинии): пиксель строго между ними остаётся фоном
+    plain2 = np.full((120, 120, 3), 128, dtype=np.uint8)
+    dw.draw_frame(cv2, plain2, drows, 0, 0.0, "test")
+    check(tuple(int(v) for v in plain2[50, 55]) == (128, 128, 128), "между колёсами не должно быть линии")
 
 
 def main() -> int:
